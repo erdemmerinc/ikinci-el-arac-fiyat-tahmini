@@ -85,14 +85,16 @@ BASLANGIC_YILI = 2017
 BASLANGIC_KM = 150_000
 
 
-def formu_temizle():
+def formu_temizle(*, ilan_no_temizlensin=True):
+    if ilan_no_temizlensin:
+        st.session_state["ilan_no"] = ""
+
     st.session_state.pop("getirilen_ilan_fiyati", None)
     st.session_state.pop("arac_yili", None)
     st.session_state.pop("arac_km", None)
     st.session_state.pop("arac_paketi", None)
     st.session_state.pop("tramer_okuma_sonucu", None)
     st.session_state.update({
-        "ilan_no": "",
         "form_yili": BASLANGIC_YILI,
         "form_km": BASLANGIC_KM,
         "form_paketi": None,
@@ -113,7 +115,6 @@ ilan_getir = ilan_sutunu.button("İlanı getir")
 temizle_sutunu.button("Yeni araç / Formu temizle", on_click=formu_temizle)
 
 if ilan_getir:
-    st.session_state.pop("getirilen_ilan_fiyati", None)
     ilanlar = pd.read_csv(
         proje / "data" / "ornek_ilanlar.csv",
         dtype={"ilan_id": "string"},
@@ -121,6 +122,7 @@ if ilan_getir:
     eslesen = ilanlar[ilanlar["ilan_id"].str.strip() == ilan_no.strip()]
 
     if eslesen.empty:
+        formu_temizle(ilan_no_temizlensin=False)
         st.warning("Bu ilan numarası örnek veri dosyamızda bulunamadı.")
     else:
         ilan = eslesen.iloc[0]
