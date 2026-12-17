@@ -50,10 +50,107 @@ def tramer_form_onerisi(metin, sonuc):
 
     return None, "Kullanıcı kontrolü gerekli."
 
+st.set_page_config(page_title="Passat Fiyat Tahmini", layout="wide")
+st.markdown(
+    """
+    <style>
+      [data-testid="stHeader"] { background: transparent; }
 
-st.set_page_config(page_title="Passat Fiyat Tahmini")
-st.title("Volkswagen Passat Fiyat Tahmini")
-st.caption("Tahmini ilan fiyatı · Aralık 2025 ilan verisiyle eğitildi")
+      .main .block-container {
+        max-width: 82rem;
+        padding-top: 3.5rem;
+        padding-bottom: 3rem;
+      }
+
+      .degerlendirme-basligi {
+        background: linear-gradient(120deg, #10233e, #223d62);
+        color: #fff;
+        border-radius: 1rem;
+        padding: clamp(1.15rem, 2.3vw, 1.75rem) clamp(1.25rem, 3vw, 2.25rem);
+      }
+      .degerlendirme-basligi p { color: #dce7f5; margin: 0; }
+      .degerlendirme-basligi .ekran-adi {
+        font-size: .8rem;
+        font-weight: 700;
+        letter-spacing: .1em;
+        text-transform: uppercase;
+      }
+      .degerlendirme-basligi h1 {
+        color: #fff;
+        font-size: clamp(1.9rem, 4vw, 2.8rem);
+        letter-spacing: -.035em;
+        padding: .25rem 0 .35rem;
+      }
+
+      [data-testid="stTabs"] [role="tablist"] { gap: 1.4rem; }
+      [data-testid="stTabs"] [role="tab"] p { font-weight: 700; }
+
+      [data-testid="stForm"], [data-testid="stExpander"],
+      [data-testid="stVerticalBlockBorderWrapper"]:has(
+        > div > [data-testid="stVerticalBlock"] > [data-testid="element-container"] .beyaz-kart
+      ) {
+        background: #fff;
+        border-radius: .85rem;
+        border-color: #dce4ee;
+      }
+      [data-testid="stForm"], [data-testid="stExpander"] { overflow: hidden; }
+      .beyaz-kart, .arac-sutunu { font-size: 1.35rem; padding-block: .1rem; }
+
+      [data-testid="stMetric"] {
+        padding: .85rem 1rem;
+        border: 1px solid #dce4ee;
+        border-radius: .75rem;
+        background: #fff;
+      }
+      [data-testid="stMetricLabel"] p { font-weight: 650; }
+      [data-testid="stMetricValue"] > div {
+        white-space: normal;
+        color: #142b4b;
+        font-size: clamp(1.3rem, 2.3vw, 1.9rem);
+        font-weight: 700;
+        letter-spacing: -.035em;
+      }
+
+
+      [data-testid="element-container"]:has(.kaporta-bos) { display: none; }
+      [data-testid="element-container"]:has(.parca-durum-cizgisi) { margin-top: -.65rem; }
+      .parca-durum-cizgisi {
+        height: .32rem;
+        border-radius: 0 0 .35rem .35rem;
+        border: 1px solid rgba(20, 43, 75, .13);
+      }
+
+      @media (max-width: 960px) {
+        [data-testid="stHorizontalBlock"]:has(> [data-testid="column"] .arac-sutunu):has(> [data-testid="column"] .kaporta-sutunu) {
+          flex-wrap: wrap;
+        }
+        [data-testid="stHorizontalBlock"]:has(> [data-testid="column"] .arac-sutunu):has(> [data-testid="column"] .kaporta-sutunu)
+          > [data-testid="column"] {
+          flex: 1 1 100%;
+          min-width: 100%;
+        }
+      }
+      @media (max-width: 640px) {
+        .main .block-container { padding: 3.15rem .9rem 2rem; }
+        [data-testid="stTabs"] [role="tablist"] { gap: 1rem; }
+        [data-testid="column"]:has(.kaporta-bos):not(:has(.parca-durum-cizgisi)) {
+          display: none;
+        }
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+st.markdown(
+    """
+    <header class="degerlendirme-basligi">
+      <p class="ekran-adi">İkinci el araç değerlendirme</p>
+      <h1>Volkswagen Passat</h1>
+      <p>Fiyat modeli · Aralık 2025 ilan verisi</p>
+    </header>
+    """,
+    unsafe_allow_html=True,
+)
 
 proje = Path(__file__).parent
 kayit = joblib.load(proje / "models" / "passat_fiyat_modeli.joblib")
@@ -78,8 +175,6 @@ PARCA_DURUMLARI = {
     "boyali": ("Boyalı", "#fed7aa"),
     "degismis": ("Değişmiş", "#fecaca"),
 }
-
-
 
 BASLANGIC_YILI = 2017
 BASLANGIC_KM = 150_000
@@ -108,251 +203,282 @@ def formu_temizle(*, ilan_no_temizlensin=True):
                 alan, _ = parca
                 st.session_state[f"kaporta_{alan}"] = "bilinmiyor"
 
+fiyat_sekmesi, analiz_sekmesi = st.tabs(["Fiyat tahmini", "Model analizi"])
 
-ilan_no = st.text_input("Kayıtlı ilan numarası", key="ilan_no")
-ilan_sutunu, temizle_sutunu = st.columns(2)
-ilan_getir = ilan_sutunu.button("İlanı getir")
-temizle_sutunu.button("Yeni araç / Formu temizle", on_click=formu_temizle)
-
-if ilan_getir:
-    ilanlar = pd.read_csv(
-        proje / "data" / "ornek_ilanlar.csv",
-        dtype={"ilan_id": "string"},
-    )
-    eslesen = ilanlar[ilanlar["ilan_id"].str.strip() == ilan_no.strip()]
-
-    if eslesen.empty:
-        formu_temizle(ilan_no_temizlensin=False)
-        st.warning("Bu ilan numarası örnek veri dosyamızda bulunamadı.")
-    else:
-        ilan = eslesen.iloc[0]
-        st.session_state.pop("tramer_okuma_sonucu", None)
-        ilan_aciklamasi = ilan.get("aciklama")
-        st.session_state["arac_aciklamasi"] = (
-            "" if pd.isna(ilan_aciklamasi) else str(ilan_aciklamasi)
+with fiyat_sekmesi:
+    with st.container(border=True):
+        st.markdown('<h2 class="beyaz-kart">Kayıtlı ilan ara</h2>', unsafe_allow_html=True)
+        numara_sutunu, ilan_sutunu, temizle_sutunu = st.columns(
+            [2.2, 1, 1.35], vertical_alignment="bottom",
+        )
+        ilan_no = numara_sutunu.text_input("Kayıtlı ilan numarası", key="ilan_no")
+        ilan_getir = ilan_sutunu.button("İlanı getir", type="primary", use_container_width=True)
+        temizle_sutunu.button(
+            "Yeni araç / Formu temizle", on_click=formu_temizle, use_container_width=True,
         )
 
-        tramer = ilan.get("tramer_tutari_tl")
-        st.session_state["tramer_girdisi"] = (
-            "" if pd.isna(tramer) else str(int(tramer))
-        )
+        if ilan_getir:
+            ilanlar = pd.read_csv(
+                proje / "data" / "ornek_ilanlar.csv",
+                dtype={"ilan_id": "string"},
+            )
+            eslesen = ilanlar[ilanlar["ilan_id"].str.strip() == ilan_no.strip()]
 
-        st.session_state["getirilen_ilan_fiyati"] = float(ilan["fiyat"])
-
-        st.session_state["arac_yili"] = int(ilan["model_yili"])
-        st.session_state["arac_km"] = int(ilan["km"])
-
-        aciklama = str(ilan["aciklama"]).strip().casefold()
-        eslesen_paket = next(
-            (
-                paket for paket in paketler
-                if paket.casefold() == aciklama.split(". ", 1)[0].rstrip(".")
-            ),
-            None,
-        )
-        st.session_state["arac_paketi"] = eslesen_paket
-        st.session_state.update({
-            "form_yili": st.session_state["arac_yili"],
-            "form_km": st.session_state["arac_km"],
-            "form_paketi": eslesen_paket,
-        })
-
-        for satir in PARCA_SATIRLARI:
-            for parca in satir:
-                if parca is not None:
-                    alan, _ = parca
-                    durum = str(ilan.get(alan, "")).strip().lower()
-                    st.session_state[f"kaporta_{alan}"] = (
-                        durum if durum in PARCA_DURUMLARI else "bilinmiyor"
-                    )
-        st.success("İlan bilgileri forma aktarıldı.")
-        if eslesen_paket is None:
-            st.info("Motor ve paketi listeden seçebilirsin.")
-
-st.session_state.setdefault("form_yili", BASLANGIC_YILI)
-st.session_state.setdefault("form_km", BASLANGIC_KM)
-
-with st.form("arac_bilgileri"):
-    yil = st.number_input(
-        "Model yılı", min_value=1988, max_value=2025, key="form_yili",
-    )
-    km = st.number_input(
-        "Kilometre", min_value=0, step=1000, key="form_km",
-    )
-    paket = st.selectbox(
-        "Motor ve paket",
-        paketler,
-        index=None,
-        key="form_paketi",
-        placeholder="Motor ve paket seç",
-    )
-
-    hesapla = st.form_submit_button("Fiyat tahmin et")
-
-if hesapla:
-    if paket is None:
-        st.warning("Tahmin almak için motor ve paket seç.")
-    else:
-        arac = pd.DataFrame([{"year": yil, "km": km, "variant": paket}])
-        fiyat = np.exp(kayit["model"].predict(arac)[0])
-        st.metric("Tahmini ilan fiyatı", f"{fiyat:,.0f}".replace(",", ".") + " TL")
-
-
-        ilan_fiyati = st.session_state.get("getirilen_ilan_fiyati")
-        if ilan_fiyati is not None:
-            ilan_metni = f"{ilan_fiyati:,.0f}".replace(",", ".")
-            st.metric("Satıcının istediği ilan fiyatı", f"{ilan_metni} TL")
-
-            if (
-                yil == st.session_state.get("arac_yili")
-                and km == st.session_state.get("arac_km")
-                and paket == st.session_state.get("arac_paketi")
-            ):
-                fark_metni = f"{abs(fiyat - ilan_fiyati):,.0f}".replace(",", ".")
-                if round(fiyat) == round(ilan_fiyati):
-                    st.caption("Tahmin ve ilan fiyatı aynı.")
-                else:
-                    yon = "altında" if fiyat < ilan_fiyati else "üstünde"
-                    st.caption(f"Model tahmini ilan fiyatının {fark_metni} TL {yon}.")
+            if eslesen.empty:
+                formu_temizle(ilan_no_temizlensin=False)
+                st.warning("Bu ilan numarası örnek veri dosyamızda bulunamadı.")
             else:
-                st.caption("Tahmin, formdaki güncel araç bilgileriyle hesaplandı.")
-
-        egitim_verisi = kayit["emsal_verisi"]
-        ayni_yil_paket = egitim_verisi[
-            (egitim_verisi["year"] == yil)
-            & (egitim_verisi["variant"] == paket)
-        ]
-        yakin_emsal_sayisi = int(
-            ayni_yil_paket["km"].between(km - 20_000, km + 20_000).sum()
-        )
-
-        st.caption(
-            f"Eğitim verisinde aynı yıl ve pakette {len(ayni_yil_paket)} ilan var. "
-            f"Seçilen kilometrenin ±20.000 km çevresinde {yakin_emsal_sayisi} ilan var."
-        )
-
-        if yakin_emsal_sayisi == 0:
-            st.info("Eğitim verisinde yakın emsal bulunamadı.")
-
-
-
-
-
-st.text_area(
-    "İlan açıklaması",
-    key="arac_aciklamasi",
-    placeholder="İlan açıklamasını buraya yapıştırabilirsin.",
-    height=140,
-)
-
-
-if st.button("Açıklamadan tramer oku"):
-    st.session_state.pop("tramer_okuma_sonucu", None)
-    metin = st.session_state["arac_aciklamasi"].strip()
-
-    if not metin:
-        st.warning("Önce ilan açıklamasını gir.")
-    else:
-        try:
-            with st.spinner("Açıklama inceleniyor…"):
-                cevap = requests.post(
-                    "http://localhost:11434/api/chat",
-                    json={
-                        **OLLAMA_AYARLARI,
-                        "messages": [
-                            {"role": "system", "content": OLLAMA_TALIMATI},
-                            {"role": "user", "content": metin},
-                        ],
-                    },
-                    timeout=180,
+                ilan = eslesen.iloc[0]
+                st.session_state.pop("tramer_okuma_sonucu", None)
+                ilan_aciklamasi = ilan.get("aciklama")
+                st.session_state["arac_aciklamasi"] = (
+                    "" if pd.isna(ilan_aciklamasi) else str(ilan_aciklamasi)
                 )
-                cevap.raise_for_status()
-                sonuc = json.loads(cevap.json()["message"]["content"])
-                tutar, durum = tramer_form_onerisi(metin, sonuc)
 
-            kaynak = (sonuc["tutar_kaynak_cumlesi"] or "").strip()
-            st.session_state["tramer_okuma_sonucu"] = {
-                "metin": metin,
-                "tutar": tutar,
-                "durum": durum,
-                "kaynak": kaynak if kaynak and kaynak in metin else "",
-            }
-        except (requests.RequestException, ValueError, KeyError, TypeError):
-            st.error(
-                "Açıklama okunamadı. Ollama'nın açık olduğunu ve "
-                "qwen3:1.7b modelinin kurulu olduğunu kontrol et."
+                tramer = ilan.get("tramer_tutari_tl")
+                st.session_state["tramer_girdisi"] = (
+                    "" if pd.isna(tramer) else str(int(tramer))
+                )
+
+                st.session_state["getirilen_ilan_fiyati"] = float(ilan["fiyat"])
+
+                st.session_state["arac_yili"] = int(ilan["model_yili"])
+                st.session_state["arac_km"] = int(ilan["km"])
+
+                aciklama = str(ilan["aciklama"]).strip().casefold()
+                eslesen_paket = next(
+                    (
+                        paket for paket in paketler
+                        if paket.casefold() == aciklama.split(". ", 1)[0].rstrip(".")
+                    ),
+                    None,
+                )
+                st.session_state["arac_paketi"] = eslesen_paket
+                st.session_state.update({
+                    "form_yili": st.session_state["arac_yili"],
+                    "form_km": st.session_state["arac_km"],
+                    "form_paketi": eslesen_paket,
+                })
+
+                for satir in PARCA_SATIRLARI:
+                    for parca in satir:
+                        if parca is not None:
+                            alan, _ = parca
+                            durum = str(ilan.get(alan, "")).strip().lower()
+                            st.session_state[f"kaporta_{alan}"] = (
+                                durum if durum in PARCA_DURUMLARI else "bilinmiyor"
+                            )
+                st.success("İlan bilgileri forma aktarıldı.")
+                if eslesen_paket is None:
+                    st.info("Motor ve paketi listeden seçebilirsin.")
+
+    sonuc_paneli = st.container()
+    arac_sutunu, kaporta_sutunu = st.columns([1, 1.15], gap="large")
+
+    with arac_sutunu:
+        st.session_state.setdefault("form_yili", BASLANGIC_YILI)
+        st.session_state.setdefault("form_km", BASLANGIC_KM)
+
+        with st.form("arac_bilgileri"):
+            st.markdown('<h2 class="arac-sutunu">Araç bilgileri</h2>', unsafe_allow_html=True)
+            yil_sutunu, km_sutunu = st.columns(2)
+            yil = yil_sutunu.number_input(
+                "Model yılı", min_value=1988, max_value=2025, key="form_yili",
+            )
+            km = km_sutunu.number_input(
+                "Kilometre", min_value=0, step=1000, key="form_km",
+            )
+            paket = st.selectbox(
+                "Motor ve paket",
+                paketler,
+                index=None,
+                key="form_paketi",
+                placeholder="Motor ve paket seç",
             )
 
-okuma = st.session_state.get("tramer_okuma_sonucu")
-if okuma and okuma["metin"] == st.session_state["arac_aciklamasi"].strip():
-    if okuma["tutar"] is None:
-        st.info(okuma["durum"])
-    else:
-        st.write(f"Önerilen tramer tutarı: {okuma['tutar']:,.0f} TL")
+            hesapla = st.form_submit_button("Fiyat tahmin et", type="primary", use_container_width=True)
 
-    if okuma["kaynak"]:
-        st.write(f"İlandaki kaynak: {okuma['kaynak']}")
+        with st.container(border=True):
+            st.markdown(
+                '<h2 class="beyaz-kart">İlan açıklaması ve tramer</h2>',
+                unsafe_allow_html=True,
+            )
+            st.text_area(
+                "İlan açıklaması",
+                key="arac_aciklamasi",
+                placeholder="İlan açıklamasını buraya yapıştırabilirsin.",
+                height=140,
+            )
 
-    if okuma["tutar"] is not None:
-        if st.button("Öneriyi kutuya aktar"):
-            st.session_state["tramer_girdisi"] = f"{okuma['tutar']:g}"
 
-st.text_input(
-    "Tramer tutarı (TL)",
-    key="tramer_girdisi",
-    placeholder="Örn. 6670",
-    help="Tutar bilinmiyorsa boş bırak. Kayıt yoksa 0 gir.",
-)
-st.caption("Tramer tutarı araç bilgisi olarak gösterilir. Tahmin modeli yıl, kilometre ve motor/paket bilgilerini kullanır.")
+            if st.button("Açıklamadan tramer oku"):
+                st.session_state.pop("tramer_okuma_sonucu", None)
+                metin = st.session_state["arac_aciklamasi"].strip()
 
-st.subheader("Kaporta durumu")
-st.caption("Şemanın üst tarafı aracın önünü gösterir.")
+                if not metin:
+                    st.warning("Önce ilan açıklamasını gir.")
+                else:
+                    try:
+                        with st.spinner("Açıklama inceleniyor…"):
+                            cevap = requests.post(
+                                "http://localhost:11434/api/chat",
+                                json={
+                                    **OLLAMA_AYARLARI,
+                                    "messages": [
+                                        {"role": "system", "content": OLLAMA_TALIMATI},
+                                        {"role": "user", "content": metin},
+                                    ],
+                                },
+                                timeout=180,
+                            )
+                            cevap.raise_for_status()
+                            sonuc = json.loads(cevap.json()["message"]["content"])
+                            tutar, durum = tramer_form_onerisi(metin, sonuc)
 
-for satir in PARCA_SATIRLARI:
-    for sutun, parca in zip(st.columns(3), satir):
-        if parca is not None:
-            alan, etiket = parca
-            anahtar = f"kaporta_{alan}"
-            st.session_state.setdefault(anahtar, "bilinmiyor")
+                        kaynak = (sonuc["tutar_kaynak_cumlesi"] or "").strip()
+                        st.session_state["tramer_okuma_sonucu"] = {
+                            "metin": metin,
+                            "tutar": tutar,
+                            "durum": durum,
+                            "kaynak": kaynak if kaynak and kaynak in metin else "",
+                        }
+                    except (requests.RequestException, ValueError, KeyError, TypeError):
+                        st.error(
+                            "Açıklama okunamadı. Ollama'nın açık olduğunu ve "
+                            "qwen3:1.7b modelinin kurulu olduğunu kontrol et."
+                        )
 
-            with sutun:
-                durum = st.selectbox(
-                    etiket,
-                    list(PARCA_DURUMLARI),
-                    format_func=lambda deger: PARCA_DURUMLARI[deger][0],
-                    key=anahtar,
+            okuma = st.session_state.get("tramer_okuma_sonucu")
+            if okuma and okuma["metin"] == st.session_state["arac_aciklamasi"].strip():
+                if okuma["tutar"] is None:
+                    st.info(okuma["durum"])
+                else:
+                    st.write(f"Önerilen tramer tutarı: {okuma['tutar']:,.0f} TL")
+
+                if okuma["kaynak"]:
+                    st.write(f"İlandaki kaynak: {okuma['kaynak']}")
+
+                if okuma["tutar"] is not None:
+                    if st.button("Öneriyi kutuya aktar"):
+                        st.session_state["tramer_girdisi"] = f"{okuma['tutar']:g}"
+
+            st.text_input(
+                "Tramer tutarı (TL)",
+                key="tramer_girdisi",
+                placeholder="Örn. 6670",
+                help="Tutar bilinmiyorsa boş bırak. Kayıt yoksa 0 gir.",
+            )
+            st.caption("Tramer tutarı araç bilgisi olarak gösterilir. Tahmin modeli yıl, kilometre ve motor/paket bilgilerini kullanır.")
+
+    if hesapla:
+        if paket is None:
+            sonuc_paneli.warning("Tahmin almak için motor ve paket seç.")
+        else:
+            arac = pd.DataFrame([{"year": yil, "km": km, "variant": paket}])
+            fiyat = np.exp(kayit["model"].predict(arac)[0])
+            ilan_fiyati = st.session_state.get("getirilen_ilan_fiyati")
+
+            egitim_verisi = kayit["emsal_verisi"]
+            ayni_yil_paket = egitim_verisi[
+                (egitim_verisi["year"] == yil)
+                & (egitim_verisi["variant"] == paket)
+            ]
+            yakin_emsal_sayisi = int(
+                ayni_yil_paket["km"].between(km - 20_000, km + 20_000).sum()
+            )
+
+            with sonuc_paneli:
+                sonuc_sutunlari = st.columns(3 if ilan_fiyati is not None else 2)
+                sonuc_sutunlari[0].metric(
+                    "Tahmini ilan fiyatı",
+                    f"{fiyat:,.0f}".replace(",", ".") + " TL",
                 )
-                durum_adi, renk = PARCA_DURUMLARI[durum]
-                st.markdown(
-                    f'<div style="background:{renk};color:#111827;'
-                    f'padding:8px;border-radius:6px;text-align:center;'
-                    f'margin-bottom:12px">{durum_adi}</div>',
-                    unsafe_allow_html=True,
+                if ilan_fiyati is not None:
+                    ilan_metni = f"{ilan_fiyati:,.0f}".replace(",", ".")
+                    sonuc_sutunlari[1].metric(
+                        "Satıcının istediği ilan fiyatı", f"{ilan_metni} TL",
+                    )
+                sonuc_sutunlari[-1].metric("Yakın emsal", yakin_emsal_sayisi)
+
+                if ilan_fiyati is not None:
+                    if (
+                        yil == st.session_state.get("arac_yili")
+                        and km == st.session_state.get("arac_km")
+                        and paket == st.session_state.get("arac_paketi")
+                    ):
+                        fark_metni = f"{abs(fiyat - ilan_fiyati):,.0f}".replace(",", ".")
+                        if round(fiyat) == round(ilan_fiyati):
+                            st.caption("Tahmin ve ilan fiyatı aynı.")
+                        else:
+                            yon = "altında" if fiyat < ilan_fiyati else "üstünde"
+                            st.caption(f"Model tahmini ilan fiyatının {fark_metni} TL {yon}.")
+                    else:
+                        st.caption("Tahmin, formdaki güncel araç bilgileriyle hesaplandı.")
+
+                st.caption(
+                    f"Eğitim verisinde aynı yıl ve pakette {len(ayni_yil_paket)} ilan var. "
+                    f"Seçilen kilometrenin ±20.000 km çevresinde {yakin_emsal_sayisi} ilan var."
                 )
+                if yakin_emsal_sayisi == 0:
+                    st.info("Eğitim verisinde yakın emsal bulunamadı.")
+
+    with kaporta_sutunu, st.container(border=True):
+        st.markdown(
+            '<h2 class="beyaz-kart kaporta-sutunu">Kaporta durumu</h2>',
+            unsafe_allow_html=True,
+        )
+        st.caption("Şemanın üst tarafı aracın önünü gösterir.")
+
+        for satir in PARCA_SATIRLARI:
+            for sutun, parca in zip(st.columns(3), satir):
+                if parca is None:
+                    sutun.markdown('<span class="kaporta-bos"></span>', unsafe_allow_html=True)
+                    continue
+
+                alan, etiket = parca
+                anahtar = f"kaporta_{alan}"
+                st.session_state.setdefault(anahtar, "bilinmiyor")
+
+                with sutun:
+                    durum = st.selectbox(
+                        etiket,
+                        list(PARCA_DURUMLARI),
+                        format_func=lambda deger: PARCA_DURUMLARI[deger][0],
+                        key=anahtar,
+                    )
+                    _, renk = PARCA_DURUMLARI[durum]
+                    st.markdown(
+                        f'<div class="parca-durum-cizgisi parca-rengi-{durum}" '
+                        f'style="background-color:{renk}" aria-hidden="true"></div>',
+                        unsafe_allow_html=True,
+                    )
 
 
-with st.expander("Model performansı"):
-    st.caption("Aralık 2025 Passat verisi · Aynı 2,128 test ilanı")
-    performans = pd.DataFrame([{'Yöntem': 'Referans fiyat', 'Ortalama hata (TL)': 354396}, {'Yöntem': 'Yıl ve kilometre', 'Ortalama hata (TL)': 139805}, {'Yöntem': 'Yıl, kilometre ve motor/paket', 'Ortalama hata (TL)': 104696}]).set_index("Yöntem")
-    st.bar_chart(performans, horizontal=True)
-    st.dataframe(performans, use_container_width=True)
-    st.caption(
-        "Ortalama mutlak hata, tahminlerin ilan fiyatlarından ortalama "
-        "kaç TL saptığını gösterir. Daha küçük değer daha iyi sonuçtur."
-    )
-with st.expander("Model yılına göre hata analizi"):
-    segment_yolu = proje / "data" / "segment_sonuclari.csv"
+with analiz_sekmesi:
+    with st.expander("Model performansı", expanded=True):
+        st.caption("Aralık 2025 Passat verisi · Aynı 2,128 test ilanı")
+        performans = pd.DataFrame([{'Yöntem': 'Referans fiyat', 'Ortalama hata (TL)': 354396}, {'Yöntem': 'Yıl ve kilometre', 'Ortalama hata (TL)': 139805}, {'Yöntem': 'Yıl, kilometre ve motor/paket', 'Ortalama hata (TL)': 104696}]).set_index("Yöntem")
+        grafik_verisi = performans.rename(index={"Yıl, kilometre ve motor/paket": "Yıl, km, paket"})
+        st.bar_chart(grafik_verisi, horizontal=True, color="#294d7a", height=225)
+        st.dataframe(performans, use_container_width=True)
+        st.caption(
+            "Ortalama mutlak hata, tahminlerin ilan fiyatlarından ortalama "
+            "kaç TL saptığını gösterir. Daha küçük değer daha iyi sonuçtur."
+        )
 
-    if segment_yolu.is_file():
-        segmentler = pd.read_csv(segment_yolu)
-        secilen_grup = st.selectbox("Model yılı grubu", segmentler["segment"])
-        ozet = segmentler.loc[segmentler["segment"] == secilen_grup].iloc[0]
+    with st.expander("Model yılına göre hata analizi", expanded=True):
+        segment_yolu = proje / "data" / "segment_sonuclari.csv"
 
-        adet, hata, sapma = st.columns(3)
-        adet.metric("Test ilanı", int(ozet["ilan_sayisi"]))
-        hata.metric("Ortalama mutlak hata", f"{ozet['mae_tl']:,.0f}".replace(",", ".") + " TL")
-        sapma.metric("Medyan sapma", f"{ozet['medyan_sapma_tl']:+,.0f}".replace(",", ".") + " TL")
+        if segment_yolu.is_file():
+            segmentler = pd.read_csv(segment_yolu)
+            secilen_grup = st.selectbox("Model yılı grubu", segmentler["segment"])
+            ozet = segmentler.loc[segmentler["segment"] == secilen_grup].iloc[0]
 
-        st.caption("Medyan sapma = tahmin − ilan fiyatı. Eksi değer düşük, artı değer yüksek tahmin yönünü gösterir.")
-    else:
-        st.info("Segment sonuç dosyası bulunamadı.")
+            adet, hata, sapma = st.columns(3)
+            adet.metric("Test ilanı", int(ozet["ilan_sayisi"]))
+            hata.metric("Ortalama mutlak hata", f"{ozet['mae_tl']:,.0f}".replace(",", ".") + " TL")
+            sapma.metric("Medyan sapma", f"{ozet['medyan_sapma_tl']:+,.0f}".replace(",", ".") + " TL")
+
+            st.caption("Medyan sapma = tahmin − ilan fiyatı. Eksi değer düşük, artı değer yüksek tahmin yönünü gösterir.")
+        else:
+            st.info("Segment sonuç dosyası bulunamadı.")
