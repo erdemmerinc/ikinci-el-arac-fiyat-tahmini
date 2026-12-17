@@ -305,3 +305,19 @@ with st.expander("Model performansı"):
         "Ortalama mutlak hata, tahminlerin ilan fiyatlarından ortalama "
         "kaç TL saptığını gösterir. Daha küçük değer daha iyi sonuçtur."
     )
+with st.expander("Model yılına göre hata analizi"):
+    segment_yolu = proje / "data" / "segment_sonuclari.csv"
+
+    if segment_yolu.is_file():
+        segmentler = pd.read_csv(segment_yolu)
+        secilen_grup = st.selectbox("Model yılı grubu", segmentler["segment"])
+        ozet = segmentler.loc[segmentler["segment"] == secilen_grup].iloc[0]
+
+        adet, hata, sapma = st.columns(3)
+        adet.metric("Test ilanı", int(ozet["ilan_sayisi"]))
+        hata.metric("Ortalama mutlak hata", f"{ozet['mae_tl']:,.0f}".replace(",", ".") + " TL")
+        sapma.metric("Medyan sapma", f"{ozet['medyan_sapma_tl']:+,.0f}".replace(",", ".") + " TL")
+
+        st.caption("Medyan sapma = tahmin − ilan fiyatı. Eksi değer düşük, artı değer yüksek tahmin yönünü gösterir.")
+    else:
+        st.info("Segment sonuç dosyası bulunamadı.")
