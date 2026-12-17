@@ -35,9 +35,14 @@ def tramer_form_onerisi(metin, sonuc):
     if not pozitif_tutar:
         return None, "Tramer tutarı boş bırakıldı."
 
-    kaynak_uygun = kaynak and kaynak in metin and any(
-        ifade in kaynak.casefold()
-        for ifade in ("tramer", "hasar kaydı")
+    kaynak_metni = kaynak.casefold()
+    kaynak_uygun = bool(kaynak) and kaynak in metin and (
+        any(ifade in kaynak_metni for ifade in ("tramer", "hasar kaydı"))
+        or re.search(
+            r"\b\d[\d.,]*\s*(?:bin\s*)?(?:tl|lira)\s+"
+            r"hasar\s+(?:işlenmiş|kaydedilmiş|görünüyor)\b",
+            kaynak_metni,
+        ) is not None
     )
 
     if kaynak_uygun:
