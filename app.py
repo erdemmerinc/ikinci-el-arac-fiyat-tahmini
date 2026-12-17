@@ -81,9 +81,38 @@ PARCA_DURUMLARI = {
 
 
 
-ilan_no = st.text_input("Kayıtlı ilan numarası")
+BASLANGIC_YILI = 2017
+BASLANGIC_KM = 150_000
 
-if st.button("İlanı getir"):
+
+def formu_temizle():
+    st.session_state.pop("getirilen_ilan_fiyati", None)
+    st.session_state.pop("arac_yili", None)
+    st.session_state.pop("arac_km", None)
+    st.session_state.pop("arac_paketi", None)
+    st.session_state.pop("tramer_okuma_sonucu", None)
+    st.session_state.update({
+        "ilan_no": "",
+        "form_yili": BASLANGIC_YILI,
+        "form_km": BASLANGIC_KM,
+        "form_paketi": None,
+        "arac_aciklamasi": "",
+        "tramer_girdisi": "",
+    })
+
+    for satir in PARCA_SATIRLARI:
+        for parca in satir:
+            if parca is not None:
+                alan, _ = parca
+                st.session_state[f"kaporta_{alan}"] = "bilinmiyor"
+
+
+ilan_no = st.text_input("Kayıtlı ilan numarası", key="ilan_no")
+ilan_sutunu, temizle_sutunu = st.columns(2)
+ilan_getir = ilan_sutunu.button("İlanı getir")
+temizle_sutunu.button("Yeni araç / Formu temizle", on_click=formu_temizle)
+
+if ilan_getir:
     st.session_state.pop("getirilen_ilan_fiyati", None)
     ilanlar = pd.read_csv(
         proje / "data" / "ornek_ilanlar.csv",
@@ -120,7 +149,11 @@ if st.button("İlanı getir"):
             None,
         )
         st.session_state["arac_paketi"] = eslesen_paket
-
+        st.session_state.update({
+            "form_yili": st.session_state["arac_yili"],
+            "form_km": st.session_state["arac_km"],
+            "form_paketi": eslesen_paket,
+        })
 
         for satir in PARCA_SATIRLARI:
             for parca in satir:
@@ -134,21 +167,21 @@ if st.button("İlanı getir"):
         if eslesen_paket is None:
             st.info("Motor ve paketi listeden seçebilirsin.")
 
+st.session_state.setdefault("form_yili", BASLANGIC_YILI)
+st.session_state.setdefault("form_km", BASLANGIC_KM)
+
 with st.form("arac_bilgileri"):
     yil = st.number_input(
-        "Model yılı", min_value=1988, max_value=2025,
-        value=st.session_state.get("arac_yili", 2017),
+        "Model yılı", min_value=1988, max_value=2025, key="form_yili",
     )
     km = st.number_input(
-        "Kilometre", min_value=0, step=1000,
-        value=st.session_state.get("arac_km", 150_000),
+        "Kilometre", min_value=0, step=1000, key="form_km",
     )
-
-    kayitli_paket = st.session_state.get("arac_paketi")
     paket = st.selectbox(
         "Motor ve paket",
         paketler,
-        index=paketler.index(kayitli_paket) if kayitli_paket in paketler else None,
+        index=None,
+        key="form_paketi",
         placeholder="Motor ve paket seç",
     )
 
