@@ -24,7 +24,7 @@ doğrulanan paket sürümleri kurulum komutunda belirtilmiştir.
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install streamlit==1.37.1 pandas==2.2.2 numpy==1.26.4 joblib==1.4.2 scikit-learn==1.5.1 scipy==1.13.1 requests==2.32.3
+python -m pip install streamlit==1.37.1 pandas==2.2.2 numpy==1.26.4 joblib==1.4.2 scikit-learn==1.5.1 scipy==1.13.1 requests==2.32.3 pyarrow==17.0.0
 ```
 
 Uygulamayı başlatın ve tarayıcıda [http://127.0.0.1:8502](http://127.0.0.1:8502)
