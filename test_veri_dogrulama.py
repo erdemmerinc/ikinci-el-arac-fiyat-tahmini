@@ -1,5 +1,3 @@
-"""veri_dogrulama.py testleri. Çalıştırmak için: python -m pytest test_veri_dogrulama.py"""
-
 import csv
 from datetime import date
 
@@ -9,7 +7,6 @@ import veri_dogrulama as vd
 
 BUGUN = date(2026, 12, 18)
 
-# data/ornek_ilanlar.csv içindeki 1236325566 numaralı kayda dayanan geçerli örnek.
 GECERLI = {
     "ilan_id": "1236325566",
     "gozlem_tarihi": "2026-12-16",
@@ -60,7 +57,6 @@ def test_gecerli_kayit_bulgu_uretmez():
 
 
 def test_depodaki_ornek_dosyada_hata_ve_uyari_yok():
-    # Mevcut örnek kayıtlar temiz; yalnızca yüksek km için BİLGİ çıkabilir.
     bulgular = vd.dogrula(vd.VARSAYILAN_CSV, bugun=BUGUN)
     assert {b.seviye for b in bulgular} <= {vd.BILGI}
 
@@ -83,25 +79,25 @@ def test_depodaki_ornek_dosyada_hata_ve_uyari_yok():
     ({"km": ""}, ("km", vd.HATA)),
     ({"km": "-5"}, ("km", vd.HATA)),
     ({"km": "1500000"}, ("km", vd.HATA)),
-    ({"km": "100"}, ("km", vd.UYARI)),              # 5 yaşında araç, 100 km
-    ({"km": "900000"}, ("km", vd.UYARI)),           # yılda 180.000 km
+    ({"km": "100"}, ("km", vd.UYARI)),              
+    ({"km": "900000"}, ("km", vd.UYARI)),           
     ({"fiyat": ""}, ("fiyat", vd.HATA)),
     ({"fiyat": "0"}, ("fiyat", vd.HATA)),
-    ({"fiyat": "2325"}, ("fiyat", vd.HATA)),        # üç sıfır eksik
-    ({"fiyat": "23250000"}, ("fiyat", vd.HATA)),    # fazladan sıfır
+    ({"fiyat": "2325"}, ("fiyat", vd.HATA)),        
+    ({"fiyat": "23250000"}, ("fiyat", vd.HATA)),    
     ({"fiyat": "2.325.000"}, ("fiyat", vd.HATA)),
     ({"para_birimi": "USD"}, ("para_birimi", vd.HATA)),
     ({"kaynak_url": ""}, ("kaynak_url", vd.UYARI)),
     ({"kaynak_url": "www.sahibinden.com/ilan/1236325566"}, ("kaynak_url", vd.HATA)),
     ({"kaynak_url": "https://www.sahibinden.com/ilan/999/detay"}, ("kaynak_url", vd.UYARI)),
-    ({"kaput": "boyalı"}, ("kaput", vd.HATA)),      # Türkçe karakter: app sessizce 'bilinmiyor' yapar
-    ({"kaput": "Boyali "}, ("kaput", vd.UYARI)),    # app düzeltir ama veri temiz değil
+    ({"kaput": "boyalı"}, ("kaput", vd.HATA)),      
+    ({"kaput": "Boyali "}, ("kaput", vd.UYARI)),   
     ({"kaput": ""}, ("kaput", vd.HATA)),
     ({"tavan": "hasarli"}, ("tavan", vd.HATA)),
     ({"tramer_tutari_tl": "-1"}, ("tramer_tutari_tl", vd.HATA)),
     ({"tramer_tutari_tl": "6.670"}, ("tramer_tutari_tl", vd.HATA)),
     ({"tramer_tutari_tl": "6.67"}, ("tramer_tutari_tl", vd.UYARI)),
-    ({"tramer_tutari_tl": "2325000"}, ("tramer_tutari_tl", vd.UYARI)),   # fiyat kopyalanmış
+    ({"tramer_tutari_tl": "2325000"}, ("tramer_tutari_tl", vd.UYARI)),   
     ({"tramer_tutari_tl": "abc"}, ("tramer_tutari_tl", vd.HATA)),
     ({"tramer_bilgi_kaynagi": ""}, ("tramer_bilgi_kaynagi", vd.UYARI)),
     ({"agir_hasar_kaydi": "evet"}, ("agir_hasar_kaydi", vd.HATA)),
@@ -118,12 +114,10 @@ def test_tek_alan_hatalari(degisiklik, beklenen):
 
 
 def test_tek_alan_hatasi_baska_alanlari_kirletmez():
-    # Sadece km bozuk; başka alan için bulgu çıkmamalı.
     assert ozet(bul(km="107.000")) == {("km", vd.HATA)}
 
 
 def test_bozuk_alan_zincirleme_uyari_uretmez():
-    # Fiyat ya da yıl hatalıysa, onlara bağlı diğer kontroller gürültü çıkarmamalı.
     assert ozet(bul(fiyat="2325")) == {("fiyat", vd.HATA)}
     assert ozet(bul(model_yili="2026")) == {("model_yili", vd.HATA)}
 
@@ -136,9 +130,7 @@ def test_model_yili_1988_ve_2025_sinirda_gecerli():
 def test_referansla_fiyat_ve_km_araligi():
     assert ("fiyat", vd.UYARI) in ozet(bul(referans=REFERANS, fiyat="5000000"))   # > 2,5 x medyan
     assert ("fiyat", vd.UYARI) in ozet(bul(referans=REFERANS, fiyat="600000"))    # < 0,4 x medyan
-    # Eğitim aralığı dışındaki km hata değil, yalnızca bilgi.
     assert ozet(bul(referans=REFERANS, km="350000", model_yili="2010", fiyat="1000000")) == {("km", vd.BILGI)}
-    # Referans yoksa bu kontroller atlanır.
     assert ("fiyat", vd.UYARI) not in ozet(bul(referans=None, fiyat="5000000"))
 
 
@@ -308,7 +300,7 @@ class TestDosyaDuzeyi:
             encoding="utf-8",
         )
         referans = vd.referans_oku(yol)
-        assert referans.km_en_cok == 120000          # Passat dışı satır sayılmaz
+        assert referans.km_en_cok == 120000          
         assert referans.medyan(2021) == 1_900_000
 
 
