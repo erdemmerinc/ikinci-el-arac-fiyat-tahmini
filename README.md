@@ -38,6 +38,21 @@ Uygulama depodaki hazır modeli
 [`models/passat_fiyat_modeli.joblib`](models/passat_fiyat_modeli.joblib)
 dosyasından yükler. Demoyu çalıştırmak için bu modeli doğrudan kullanabilirsiniz.
 
+## Otomatik testler (CI)
+
+GitHub Actions, `main` dalına gönderim yapıldığında veya `main` dalını hedefleyen
+bir pull request açıldığında ya da güncellendiğinde tüm testleri Ubuntu ve
+Python 3.12.7 ile çalıştırır. Bir test başarısız olursa iş akışı başarısız olarak
+işaretlenir. Uygulama testleri depodaki hazır fiyat modelini kullanır ve Ollama
+kurulumu gerektirmez.
+
+Yerelde, yukarıdaki uygulama paketlerini kurduktan sonra proje kökünde çalıştırın.
+
+```powershell
+python -m pip install pytest==7.4.4
+python -m pytest -v
+```
+
 ## Uygulama nasıl çalışır?
 
 - **İlanı getir** düğmesi girilen numarayı
