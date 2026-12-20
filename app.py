@@ -23,6 +23,37 @@ def acik_kayit_yok_beyani(metin):
     ))
 
 def tramer_form_onerisi(metin, sonuc):
+    def kayitli_hasar_tutari(kaynak_metni):
+        kaynak_metni = kaynak_metni.translate(str.maketrans("Iİ", "ıi")).lower()
+        sayi = r"(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?"
+        sayi += r"(?:\s*bin\b(?:\s+\d{1,3}\b)?)?"
+        birim = r"\s*(?:(?:tl|lira)\b|₺)(?:['’]?l[ıi]k\b)?"
+        tutar = sayi + birim
+        masraf = r"(?:fiyat|masraf|onarım|tamir|bakım|boya|harca|öde|için)"
+        kaliplar = (
+            rf"(?<!fiyatı )(?<!fiyat )(?P<tutarlar>{tutar}(?:\s*(?:,|ve|\+)\s*{tutar})*)\s+"
+            r"(?:(?:toplam|tutarında|değerinde)\s+)?"
+            r"(?:tramer\w*|(?:ağır\s+)?hasar\s+kaydı|hasarı\s+var\b|"
+            r"hasar\s+(?:işlenmiş|kaydedilmiş|görünüyor|yazılmış)\b)"
+            rf"(?!\s+{masraf})",
+            rf"\b(?:tramer\w*|hasar\s+kaydı)\s*:?\s+(?:(?!{masraf})[^\W\d]+\s+){{0,3}}"
+            rf"(?P<tutarlar>{sayi}(?![\d.,]*\d)(?:{birim})?)(?![^.,;]*\b{masraf})",
+        )
+
+        bulunanlar = {}
+        for kalip in kaliplar:
+            for eslesme in re.finditer(kalip, kaynak_metni):
+                for parca in re.finditer(sayi, eslesme["tutarlar"]):
+                    rakamlar = re.match(
+                        r"([\d.]+)(?:,(\d+))?(?:\s*(bin)(?:\s+(\d+))?)?", parca[0],
+                    )
+                    deger = float(f"{rakamlar[1].replace('.', '')}.{rakamlar[2] or 0}")
+                    if rakamlar[3]:
+                        deger = deger * 1000 + int(rakamlar[4] or 0)
+                    bulunanlar[eslesme.start("tutarlar") + parca.start()] = deger
+
+        return sum(bulunanlar.values()) if bulunanlar else None
+
     tutar = sonuc["tramer_tutari_tl"]
     kaynak = (sonuc["tutar_kaynak_cumlesi"] or "").strip()
     pozitif_tutar = tutar is not None and tutar > 0
@@ -35,17 +66,7 @@ def tramer_form_onerisi(metin, sonuc):
     if not pozitif_tutar:
         return None, "Tramer tutarı boş bırakıldı."
 
-    kaynak_metni = kaynak.casefold()
-    kaynak_uygun = bool(kaynak) and kaynak in metin and (
-        any(ifade in kaynak_metni for ifade in ("tramer", "hasar kaydı"))
-        or re.search(
-            r"\b\d[\d.,]*\s*(?:bin\s*)?(?:tl|lira)\s+"
-            r"hasar\s+(?:işlenmiş|kaydedilmiş|görünüyor)\b",
-            kaynak_metni,
-        ) is not None
-    )
-
-    if kaynak_uygun:
+    if kaynak and kaynak in metin and kayitli_hasar_tutari(kaynak) == tutar:
         return tutar, "Kullanıcı onayına sunuldu."
 
     return None, "Kullanıcı kontrolü gerekli."
