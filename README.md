@@ -8,11 +8,56 @@ veri setinden filtrelenen Volkswagen Passat ilanlarıyla eğitilmiştir.
 
 Kaynak: https://github.com/crumses/turkey-used-cars-marketplace-december-2025
 
-[Model karşılaştırması](07_model_karsilastirma.ipynb) aynı 8.511 eğitim ve
-2.128 test ilanını kullanır. Beş katlı çapraz doğrulamada seçilen Gradient
-Boosting modelinde 180 ağaç, 0,08 öğrenme oranı, en fazla 5 seviye derinlik
-ve random_state=42 kullanılır. Test MAE değeri Ridge ile 104.696 TL,
-Gradient Boosting ile 97.416 TL’dir. Hata %6,95 azalmıştır.
+## Aktif fiyat modeli
+
+[09'daki genel Gradient Boosting](09_veri_temizleme_ve_model_iyilestirme.ipynb)
+1988–2025 aralığını destekler. 180 ağaç, 0,08 öğrenme oranı, en fazla 5 seviye
+derinlik ve random_state=42 kullanılır. Eğitim, tahmin, ilan eşleştirme ve emsal
+sayımı aynı paket yazımını kullanır. Harf ve boşluk farkları giderilir.
+TSI ve e-TSI gibi teknik ayrımlar korunur. Açılır listede 61 seçenek vardır.
+Tramer ve kaporta bilgileri fiyatı değiştirmez.
+
+2025'teki 10.639 kayıt önce 07'deki gibi 8.511 eğitim ve 2.128 test ilanına
+ayrıldı. Eğitim grubundan rastgele 852 ilan kalibrasyona ayrıldı
+(test_size=0.1, random_state=42). Kalan 7.659 ilan modeli ve emsal havuzunu oluşturur.
+Kalibrasyon ve test fiyatları model eğitimine veya emsal medyanına girmez.
+
+### Tahmin aralığı ve değerlendirme
+
+Split conformal yönteminde kalibrasyon skorları `|log(ilan fiyatı / tahmin)|`
+olarak hesaplanır. Küçükten büyüğe 768. skor
+`ceil((852 + 1) × 0,90)` sırasına karşılık gelir. Eşik q ≈ 0,172833'tür.
+Alt ve üst sınırlar `tahmin × exp(−q)` ve `tahmin × exp(q)` ile bulunur.
+%90 hedefi benzer dağılımdan gelen ilanların geneli içindir. Tek bir araç,
+paket veya güncel piyasa için kapsama garantisi vermez.
+
+| Aktif model | Aralık 2025 testi | Temmuz 2026 dış doğrulama |
+|---|---:|---:|
+| İlan | 2.128 | 397 |
+| MAE | 99.787 TL | 191.148 TL |
+| RMSE | 135.483 TL | 268.692 TL |
+| MAPE | %7,78 | %9,99 |
+| R² | 0,914 | 0,666 |
+| ±%10 içinde | %72,84 | %59,45 |
+| Medyan sapma (tahmin − ilan) | −16.701 TL | −115.674 TL |
+| Aralık kapsaması | %91,59 | %80,35 |
+
+[07'deki önceki modelin](07_model_karsilastirma.ipynb) 2025 MAE değeri
+97.416 TL, kalibrasyon öncesi normalize modelinki 99.427 TL idi.
+Aktif sürümde hata sırasıyla 2.371 TL ve 360 TL daha yüksek.
+[08'deki dış örneklem](08_guncel_piyasa_degerlendirme.ipynb) daha önce incelendi.
+Yıl başına ilk sayfadan en çok 50 ilan seçilmiş ve uç fiyatlar filtrelenmiştir.
+Sonuçlar keşifseldir. Araç bileşimi ve kaynak farkları genellemeyi sınırlar.
+2026 ilanları eğitim ve kalibrasyonda kullanılmaz.
+
+Uygulama hazır dosyalarla çalışır. Yalnız modeli ve toplu raporları yeniden
+üretmek isterseniz [araştırma ve eğitim amaçlı Temmuz CSV'sini](https://github.com/kutluberke/turkiye-arac-deger-kaybi/blob/4922fe3bf016c63ec8733d7e9b162e41c7be3340/data/veri_tum_ilanlar.csv)
+depo dışında saklayın. İlanlar arabam.com'a aittir. Aşağıdaki komut aktif
+modeli ve `data/aktif_*.csv` dosyalarını yeniden yazar.
+
+```powershell
+python model_hazirla.py "C:\veri\veri_tum_ilanlar.csv"
+```
 
 `data/ornek_ilanlar.csv`, uygulamada ilan numarasıyla araç getirme ve
 kaporta şemasını deneme için kullanılan örnek kayıtları içerir.
@@ -37,9 +82,9 @@ python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8502 --s
 ```
 
 Uygulama depodaki hazır modeli
-[`models/passat_gradient_boosting.joblib`](models/passat_gradient_boosting.joblib)
+[`models/passat_normalize_gb.joblib`](models/passat_normalize_gb.joblib)
 dosyasından yükler. Model, TransformedTargetRegressor ile doğrudan TL
-döndürür. Önceki Ridge modeli `models/passat_fiyat_modeli.joblib` dosyasındadır.
+döndürür. Önceki Gradient Boosting modeli `models/passat_gradient_boosting.joblib`, Ridge modeli `models/passat_fiyat_modeli.joblib` dosyasındadır.
 
 ## Otomatik testler (CI)
 
@@ -64,10 +109,13 @@ python -m pytest -v
 - Mevcut fiyat modeli tahmin girdisi olarak yalnızca **model yılı**, **kilometre**
   ve **motor/paket** seçimini kullanır. Açıklamadan çıkarılan tramer bilgisi
   formda kullanıcıya gösterilir.
-- **Model analizi** sekmesi beş modelin MAE, R², MAPE ve hata aralığı
-  sonuçlarını `data/model_karsilastirma.csv` dosyasından okur. Aktif modelin
-  yıl ve kilometre sonuçları `data/gradient_boosting_yil.csv` ve
-  `data/gradient_boosting_km.csv` dosyalarındadır.
+- **Tahmin değerlendirmesi** aynı yıl, paket ve ±20.000 km içindeki eğitim
+  ilanlarının medyanını gösterir. Paket performansı tüm yıllardaki test
+  ilanlarından hesaplanır. 30'dan az test ilanında oranlar gösterilmez.
+- **Model analizi** önce iki dönemi karşılaştırır. Aktif sonuçlar
+  `data/aktif_piyasa.csv`, `data/aktif_yil.csv`, `data/aktif_km.csv` ve
+  `data/aktif_paket.csv` içindedir. Geçmiş beş modelin karşılaştırması
+  `data/model_karsilastirma.csv` dosyasından gelir.
 
 ### İsteğe bağlı tramer okuma
 
@@ -90,15 +138,17 @@ Uygulama yerel Ollama hizmetini `http://localhost:11434` adresinden kullanır.
    düğmesine basın. Formda 2021 model yılı, 107.000 km ve 1.5 TSI Elegance
    bilgilerini kontrol edin.
 2. **Fiyat tahmin et** düğmesine basın. Depodaki model bu ilan için
-   **1.853.262 TL** tahmin üretir. CSV’deki satıcı fiyatı **2.325.000 TL** olarak
-   ayrıca gösterilir.
+   **2.285.664 TL** tahmin üretir. CSV’deki satıcı fiyatı **2.325.000 TL** olarak
+   ayrıca gösterilir. Aralık 1.922.879–2.716.895 TL, 24 yakın emsalin
+   medyanı 2.390.000 TL'dir. 69 Elegance test ilanında MAE 196.988 TL,
+   MAPE %8,96 ve ±%10 başarı %66,67'dir.
 3. **Yeni araç / Formu temizle** düğmesine basın. İlan numarası, tahmin, satıcı
    fiyatı, motor/paket, açıklama ve tramer bilgileri temizlenir. Model yılı
    2017’ye, kilometre 150.000’e, kaporta parçaları **Bilinmiyor** durumuna döner.
 4. **Model analizi** sekmesinde **Model yılına göre hata analizi** panelini açın.
    **Model yılı grubu** listesinden **2020-2025**’i seçin. Panel **429** test
-   ilanı, **111.793 TL** ortalama mutlak hata ve **-15.184 TL** medyan sapma gösterir.
+   ilanı, **121.135 TL** ortalama mutlak hata ve **-20.543 TL** medyan sapma gösterir.
 5. **Kilometreye göre hata analizi** panelinde **100.000-199.999** grubunu
-   seçin. 924 ilan için ortalama mutlak hata 97.255 TL’dir.
+   seçin. 924 ilan için ortalama mutlak hata 99.133 TL’dir.
 6. **Fiyat tahmini** sekmesinde 2019, 95.000 km ve 1.5 TSI Elegance girip
-   tahmin alın. Beklenen sonuç **1.826.328 TL**’dir.
+   tahmin alın. Beklenen sonuç **2.201.086 TL**’dir.

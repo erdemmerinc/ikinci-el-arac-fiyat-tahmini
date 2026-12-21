@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from passat_model import MODEL_DOSYASI, emsaller, paket_normalize, tahmin_araligi
+
 import joblib
 import pandas as pd
 import streamlit as st
@@ -173,8 +175,49 @@ st.markdown(
 )
 
 proje = Path(__file__).parent
-kayit = joblib.load(proje / "models" / "passat_gradient_boosting.joblib")
+kayit = joblib.load(proje / "models" / MODEL_DOSYASI)
 paketler = kayit["motor_paket_secenekleri"]
+piyasa = pd.read_csv(proje / "data" / "aktif_piyasa.csv", index_col="donem")
+paket_test = pd.read_csv(proje / "data" / "aktif_paket.csv", index_col="segment")
+
+
+def tl(tutar):
+    return f"{tutar:,.0f}".replace(",", ".") + " TL"
+
+
+def yuzde(oran):
+    return f"%{oran:.2f}".replace(".", ",")
+
+
+def degerlendirme(paket, fiyat, adet, yakin):
+    alt, ust = tahmin_araligi(fiyat, kayit["esik"])
+    with st.container(border=True):
+        st.markdown('<h2 class="beyaz-kart">Tahmin değerlendirmesi</h2>', unsafe_allow_html=True)
+        aralik, medyan = st.columns([1.4, 1])
+        aralik.metric("Tahmin aralığı · %90 hedef", f"{tl(alt)} – {tl(ust)}")
+        medyan.metric("Yakın emsallerin medyan fiyatı", tl(yakin.median()) if len(yakin) else "Veri yok")
+        st.caption(
+            f"Aynı yıl ve pakette {adet} eğitim ilanı • ±20.000 km içinde {len(yakin)} yakın emsal. "
+            "Aralık tüm paketler için birlikte kalibre edildi. "
+            f"Gerçekleşen kapsama Aralık 2025’te {yuzde(piyasa.iloc[0].kapsama_pct)}, "
+            f"Temmuz 2026’da {yuzde(piyasa.iloc[1].kapsama_pct)}. Güncel piyasa için garanti değildir."
+        )
+        if not len(yakin):
+            st.info("Eğitim verisinde yakın emsal bulunamadı.")
+        elif len(yakin) < 5:
+            st.caption("Beşten az yakın emsal var. Medyan fiyatı temkinli yorumlayın.")
+
+        st.markdown(f"**{paket}** · Aralık 2025 paket testi, tüm model yılları")
+        n = int(paket_test.loc[paket, "ilan_sayisi"]) if paket in paket_test.index else 0
+        if n < 30:
+            st.info(f"Bu pakette {n} test ilanı var. Performans değerlendirmesi için yeterli veri yok (en az 30 ilan).")
+            return
+        sonuc = paket_test.loc[paket]
+        sayi, hata, oran, basari = st.columns(4)
+        sayi.metric("Paket test ilanı", n)
+        hata.metric("Ortalama mutlak hata", tl(sonuc.mae_tl))
+        oran.metric("Ortalama mutlak yüzde hata", yuzde(sonuc.mape_pct))
+        basari.metric("±%10 içinde", yuzde(sonuc.pm10_pct))
 
 
 PARCA_SATIRLARI = [
@@ -269,7 +312,7 @@ with fiyat_sekmesi:
                 eslesen_paket = next(
                     (
                         paket for paket in paketler
-                        if paket.casefold() == aciklama.split(". ", 1)[0].rstrip(".")
+                        if paket == paket_normalize(aciklama.split(". ", 1)[0].rstrip("."))
                     ),
                     None,
                 )
@@ -398,14 +441,8 @@ with fiyat_sekmesi:
             fiyat = kayit["model"].predict(arac)[0]
             ilan_fiyati = st.session_state.get("getirilen_ilan_fiyati")
 
-            egitim_verisi = kayit["emsal_verisi"]
-            ayni_yil_paket = egitim_verisi[
-                (egitim_verisi["year"] == yil)
-                & (egitim_verisi["variant"] == paket)
-            ]
-            yakin_emsal_sayisi = int(
-                ayni_yil_paket["km"].between(km - 20_000, km + 20_000).sum()
-            )
+            adet, yakin = emsaller(kayit["emsal_verisi"], yil, km, paket)
+            yakin_emsal_sayisi = len(yakin)
 
             with sonuc_paneli:
                 sonuc_sutunlari = st.columns(3 if ilan_fiyati is not None else 2)
@@ -435,12 +472,7 @@ with fiyat_sekmesi:
                     else:
                         st.caption("Tahmin, formdaki güncel araç bilgileriyle hesaplandı.")
 
-                st.caption(
-                    f"Eğitim verisinde aynı yıl ve pakette {len(ayni_yil_paket)} ilan var. "
-                    f"Seçilen kilometrenin ±20.000 km çevresinde {yakin_emsal_sayisi} ilan var."
-                )
-                if yakin_emsal_sayisi == 0:
-                    st.info("Eğitim verisinde yakın emsal bulunamadı.")
+                degerlendirme(paket, fiyat, adet, yakin)
 
     with kaporta_sutunu, st.container(border=True):
         st.markdown(
@@ -496,13 +528,37 @@ def segment_paneli(baslik, etiket, dosya):
 with analiz_sekmesi:
     aktif_model = kayit["model_adi"]
     st.subheader(f"Aktif model • {aktif_model}")
+    st.caption("Normalize edilmiş paketler • Tüm model yılları • %90 hedefli tahmin aralığı")
+    with st.expander("2025 ve 2026 Piyasa Karşılaştırması", expanded=True):
+        karsilastirma = {}
+        for donem, satir in piyasa.iterrows():
+            karsilastirma[donem] = {
+                "Test ilanı": str(int(satir.ilan_sayisi)),
+                "Ortalama mutlak hata (MAE)": tl(satir.mae_tl),
+                "Ortalama mutlak yüzde hata (MAPE)": yuzde(satir.mape_pct),
+                "R²": f"{satir.r2:.3f}".replace(".", ","),
+                "±%10 içinde": yuzde(satir.pm10_pct),
+                "Medyan sapma": tl(satir.medyan_sapma_tl),
+                "Aralık kapsaması": yuzde(satir.kapsama_pct),
+            }
+        st.table(pd.DataFrame(karsilastirma))
+        st.caption(
+            "Temmuz 2026 keşifsel dış doğrulaması, arabam.com ilk sayfasından yıl başına en fazla "
+            "50 ilan içerir. Uç fiyatlar filtrelenmiştir. Örneklem ve araç dağılımı farklıdır. "
+            "Negatif sapma düşük tahmini gösterir. %90 kapsama hedefi piyasa değiştiğinde sağlanmayabilir."
+        )
+
     with st.expander("Model performansı", expanded=True):
         sonuclar = pd.read_csv(proje / "data" / "model_karsilastirma.csv").set_index("model")
+        # 07 sonuçlarını ayrı tut. Aktif satır yalnız yeni modelin testinden gelir.
+        aktif = piyasa.loc["Aralık 2025"]
+        sonuclar = sonuclar.rename(index={"Gradient Boosting": "Gradient Boosting (07)"})
+        sonuclar.loc[aktif_model] = aktif
         sonuclar = sonuclar.sort_values("mae_tl")
         sonuclar.index.name = "Model"
-        iyilesme = sonuclar.loc[aktif_model, "ridge_iyilesme_pct"]
+        iyilesme = 100 * (1 - aktif.mae_tl / sonuclar.loc["Ridge", "mae_tl"])
         st.metric("Ridge’e göre MAE azalması", f"%{iyilesme:.2f}".replace(".", ","))
-        st.caption("Aralık 2025 • Aynı 2.128 test ilanı • Daha düşük ortalama mutlak hata daha iyi.")
+        st.caption("Aralık 2025 • Aynı 2.128 test ilanı • Gradient Boosting aktif sürümdür. Diğer satırlar 07 çalışmasındaki kalibrasyonsuz modellerdir.")
         st.bar_chart(
             sonuclar.rename(columns={"mae_tl": "Ortalama mutlak hata (TL)"}),
             y="Ortalama mutlak hata (TL)", horizontal=True, color="#294d7a", height=240,
@@ -518,5 +574,5 @@ with analiz_sekmesi:
             "belirtilen oranda veya daha az sapan tahminlerin yüzdesini gösterir."
         )
 
-    segment_paneli("Model yılına göre hata analizi", "Model yılı grubu", "gradient_boosting_yil.csv")
-    segment_paneli("Kilometreye göre hata analizi", "Kilometre grubu", "gradient_boosting_km.csv")
+    segment_paneli("Model yılına göre hata analizi", "Model yılı grubu", "aktif_yil.csv")
+    segment_paneli("Kilometreye göre hata analizi", "Kilometre grubu", "aktif_km.csv")
