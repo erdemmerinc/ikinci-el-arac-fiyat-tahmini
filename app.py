@@ -178,7 +178,10 @@ st.markdown(
 proje = Path(__file__).parent
 kayit = joblib.load(proje / "models" / MODEL_DOSYASI)
 paketler = kayit["motor_paket_secenekleri"]
-piyasa = pd.read_csv(proje / "data" / "aktif_piyasa.csv", index_col="donem")
+piyasa = pd.concat([
+    pd.read_csv(proje / "data" / dosya, index_col="donem")
+    for dosya in ("aktif_piyasa.csv", "aralik_2026_ozet.csv")
+], verify_integrity=True)
 paket_test = pd.read_csv(proje / "data" / "aktif_paket.csv", index_col="segment")
 
 
@@ -200,8 +203,9 @@ def degerlendirme(paket, fiyat, adet, yakin):
         st.caption(
             f"Aynı yıl ve pakette {adet} eğitim ilanı • ±20.000 km içinde {len(yakin)} yakın emsal. "
             "Aralık tüm paketler için birlikte kalibre edildi. "
-            f"Gerçekleşen kapsama Aralık 2025’te {yuzde(piyasa.iloc[0].kapsama_pct)}, "
-            f"Temmuz 2026’da {yuzde(piyasa.iloc[1].kapsama_pct)}. Güncel piyasa için garanti değildir."
+            "Gerçekleşen kapsama • "
+            + " · ".join(f"{donem} {yuzde(oran)}" for donem, oran in piyasa.kapsama_pct.items())
+            + ". Güncel piyasa için garanti değildir."
         )
         if not len(yakin):
             st.info("Eğitim verisinde yakın emsal bulunamadı.")
@@ -576,6 +580,16 @@ with analiz_sekmesi:
                 "Aralık kapsaması": yuzde(satir.kapsama_pct),
             }
         st.table(pd.DataFrame(karsilastirma))
+        st.caption(
+            "18 Aralık 2026 • Sahibinden, 2019–2022 model 1.5 TSI araçlar. "
+            "506 ilandan yalnız demo ilanı çıkarıldı. Bu grupta tahminler çoğunlukla "
+            "ilan fiyatından düşük kaldı. Sonuçlar tüm Passat modellerine genellenemez."
+        )
+        with st.container():
+            detay = piyasa[["rmse_tl", "pm5_pct", "pm15_pct", "pm20_pct"]].rename(columns={
+                "rmse_tl": "RMSE (TL)", "pm5_pct": "±%5", "pm15_pct": "±%15", "pm20_pct": "±%20",
+            })
+            st.table(detay.round(2))
         st.caption(
             "Temmuz 2026 keşifsel dış doğrulaması, arabam.com ilk sayfasından yıl başına en fazla "
             "50 ilan içerir. Uç fiyatlar filtrelenmiştir. Örneklem ve araç dağılımı farklıdır. "
