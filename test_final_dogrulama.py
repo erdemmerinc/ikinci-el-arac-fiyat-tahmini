@@ -52,6 +52,8 @@ def test_analiz_ve_ollama_baglanti_hatasi():
     app.text_input(key="ilan_no").set_value("1236325566")
     tikla("İlanı getir")
     tikla("Fiyat tahmin et")
+    # Açık 6.670 TL beyanı artık yerelde çözülür. Bağlantı yolunu belirsiz metinle sına.
+    app.text_area(key="arac_aciklamasi").set_value("Sorguda görünen 9.400 TL eski kazanın tramer bedeli.")
     with patch("requests.post", side_effect=requests.ConnectionError("offline")) as post:
         tikla("Açıklamadan tramer oku")
         post.assert_called_once()
