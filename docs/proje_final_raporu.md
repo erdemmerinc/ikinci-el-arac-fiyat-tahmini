@@ -77,7 +77,27 @@ Kalibrasyonda mutlak log fiyat oranının 768. sıralı değeri kullanılır. %9
 
 ## 6. Tramer ve kondisyon
 
-03, 04 ve 06 metin kurallarını ve Ollama deneylerini kapsar. Yerel qwen3:1.7b önerisi kullanıcı aktarımıyla forma geçer. Hasar kaydı yok beyanı ile ağır hasar yok beyanı ayrı değerlendirilir. 11 parça için orijinal, boyalı, lokal boyalı, değişen ve bilinmiyor seçenekleri sayılır. Açık çelişkiler uyarı üretir. Boş tramer alanı sıfır sayılmaz. Tramerin tahmine oranı değer kaybı değildir. Ekspertiz sonucu veya fiyat katsayısı üretilmez.
+03, 04 ve 06 metin kurallarını ve Ollama deneylerini kapsar. Hibrit analiz önerisi kullanıcı aktarımıyla forma geçer. Hasar kaydı yok beyanı ile ağır hasar yok beyanı ayrı değerlendirilir. 11 parça için orijinal, boyalı, lokal boyalı, değişen ve bilinmiyor seçenekleri sayılır. Açık çelişkiler uyarı üretir. Boş tramer alanı sıfır sayılmaz. Tramerin tahmine oranı değer kaybı değildir. Ekspertiz sonucu veya fiyat katsayısı üretilmez.
+
+### 6.1. Hibrit çıkarım ve canlı ölçüm
+
+[12 numaralı deney](../12_hibrit_tramer_analizi.ipynb) sunum provasında gözlenen iki sorunu ele alır. Düşünme açıkken yanıt gecikebiliyor. Düşünme kapalıyken iki ayrı kayıttan yalnız ilkini seçme davranışı bildirilmişti. Bu ikinci gözlem terminal provasına aittir. Eski uygulamanın aynı örnekteki canlı tekrarında sonuç doğru çıktı ancak 10,3853 saniye sürdü.
+
+Yeni akışta Python tutarları kaynak konumlarıyla ayrıştırıp ondalık sayı aritmetiğiyle toplar. Örnek metindeki 12.500 ve 18.750 TL kayıtları 31.250 TL eder. 45.000 TL bakım ve 1.950.000 TL satış fiyatı bu toplama girmez. İlanda ayrıca toplam varsa kalemlerle karşılaştırılır. Çelişki varsa kullanıcıdan kontrol istenir. Sıfır, bilinmeyen tutar ve ağır hasar bulunmaması ayrı yorumlanır.
+
+Belirsiz bağlamlarda yerel qwen3:1.7b yalnız aday indekslerini JSON olarak döndürür. Düşünme kapalı, sıcaklık 0, çıktı en fazla 96 tokendir. Modelin hesapladığı veya kaynakta olmayan bir sayı kabul edilmez. Seçim eksik, geçersiz veya kuşkuluysa tutar otomatik aktarılmaz. Son 32 hatasız analiz oturum içinde saklanır. Öneriyi uygulamak için kullanıcı onayı gerekir.
+
+| Ölçüm | Önceki akış | Hibrit |
+|---|---:|---:|
+| Aynı 10 metinde beklenen öneriyle eşleşme | 6/10 | 10/10 |
+| Medyan analiz süresi | 6.957,2 ms | 0,1004 ms |
+| Ortalama analiz süresi | 24.680,23 ms | 46,91 ms |
+| En uzun analiz | 182.070,3 ms | 462,69 ms |
+| İki kazalı sunum örneği | 10.385,3 ms | 5,63 ms |
+
+Önceki sistemde bir zaman aşımı ortalamayı yükseltti. Süre, API ve Python işlemlerini kapsar. Ekran çizimi dahil değildir. İki yöntemde de teknik hatalar başarısız sayıldı. Bilgi yetersizse boş bırakmak doğru sonuç olarak etiketlendi.
+
+57 geliştirme örneğinde 54 yerel ve üç canlı API yolunun tamamı beklenen öneriyi verdi. GPU üzerinde üç canlı hibrit çağrının medyanı 173 ms idi. Ayrı bir yük denemesinde üç çağrı yaklaşık 7,81 saniyede elle girişe döndü. Kapalı yerel bağlantı noktası ile servis yokluğu da sınandı. Bekleme sınırı istemci içindir. Sunucuda işlem daha uzun sürebilir. Bu küçük, elle seçilmiş senaryo grubu genelleme başarısını veya Ollama'nın tek başına doğruluğunu ölçmez. Tekrar anlatılan kazalar, yazıyla belirtilmiş TL tutarları ve örtük ifadeler inceleme gerektirebilir.
 
 ## 7. Teknik denetim ve darboğazlar
 
@@ -85,7 +105,7 @@ Kalibrasyonda mutlak log fiyat oranının 768. sıralı değeri kullanılır. %9
 - **Hesaplar.** Kayıtlı modelden tekrar hesaplanan 2025 ve Temmuz sonuçları toplu dosyayla eşleşti. 05'in kayıtlı çıktısı 104.706 TL gösteriyor. Güncel hücrenin hesap bölümü çalıştırıldığında 104.696 TL bulundu ve kodun kontrolü geçti. Bu raporda yeniden hesaplanan sayı kullanıldı. 01'de 12 kod hücresinin yürütme sayacı boş. Geçmiş defterlerin tamamı yeniden çalıştırılmadı.
 - **Bakım.** 09 ve 10'da kullanılmayan GridSearchCV, zaman ölçümü ve bazı metrik içe aktarımları var. 03, 04 ve 06'daki dinamik kod nedeniyle salt statik taramayla `re` gereksiz sayılamaz. 09 ve 10 normalizasyon kodunun kopyalarını taşıyor. Geçmiş deneyleri korumak için silinmedi. Git'te takip edilen `__pycache__/passat_model.cpython-312.pyc` gereksiz bir derleme çıktısıdır. 02, 05 ve 07'nin CSV yazan hücreleri tarihsel çıktıları yenileyebilir. Aktif model değişirse Aralık özetinin de yenilenmesi gerekir.
 - **Bağımlılıklar.** Uygulama ve testler için Python 3.12.7 ile dokuz sürüm sabitlendi. Çevrimdışı kurulum denetimi ve pip check başarılı. Notebook ek paketleri README'de ayrıdır. Harici Temmuz verisinin yerel yolu ve Ollama canlı deneyleri ayrı gereksinimlerdir.
-- **Testler.** 161 eski ve iki yeni test geçti. Streamlit AppTest ile iki sekme, demo fiyatı, emsaller, form, kaporta, filtreler ve dönem tablosu denetlendi. Ollama bağlantı hatası kontrollü olarak simüle edildi. Uygulama hata mesajı gösterdi, 6.670 TL tramer ve 2.285.664 TL tahmin korundu. Canlı servis kalitesi ölçülmedi. Streamlit'in Altair tema çağrısı bir kullanımdan kaldırma uyarısı verdi.
+- **Testler.** 163 mevcut test ve hibrit analiz için eklenen 70 test geçti. Streamlit AppTest ile iki sekme, demo fiyatı, emsaller, form, kaporta, filtreler ve dönem tablosu denetlendi. Ollama bağlantı hatası kontrollü olarak simüle edildi. Uygulama hata mesajı gösterdi, 6.670 TL tramer ve 2.285.664 TL tahmin korundu. Canlı API ölçümleri otomatik testlerden ayrı yapıldı. Streamlit'in Altair tema çağrısı bir kullanımdan kaldırma uyarısı verdi.
 
 ## 8. Sonuç ve sonraki çalışmalar
 

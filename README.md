@@ -164,20 +164,45 @@ sonra gösterilen yüzde, girilen tutarın tahmini ilan fiyatına oranıdır.
 Bu oran değer kaybını ölçmez. Geçmiş onarım tutarları güncel maliyetleri
 yansıtmayabilir. Kondisyon bilgileri fiyatı veya emsal sayısını değiştirmez.
 
-### İsteğe bağlı tramer okuma
+### Hibrit tramer analizi
 
-Ollama ve `qwen3:1.7b` modeli yalnızca **Açıklamadan tramer oku** özelliğini
-denemek için gereklidir. Ollama’yı kurun. Hizmet çalışmıyorsa ayrı bir terminalde
-`ollama serve` komutuyla başlatın. Ardından modeli indirin.
+**Açıklamadan tramer oku** önce yerel Python kurallarını çalıştırır. Açık kayıtlar
+için Ollama gerekmez. Örnek sunum metni:
+
+> İki ayrı kazadan 12.500 TL ve 18.750 TL tramer kaydı bulunmaktadır. Bakıma 45.000 TL harcadım. Fiyatım 1.950.000 TL.
+
+İki kalem **12.500 TL + 18.750 TL = 31.250 TL** olarak gösterilir. Bakım ve
+satış fiyatı dışarıda kalır. Ayrıca bildirilen toplam tekrar eklenmez.
+Çelişkili toplamda elle kontrol istenir. “Ağır hasar yok” tek başına sıfır
+tramer önermez. Kaydın olduğu ancak tutarın belirtilmediği durumda alan boş
+bırakılabilir. Kaynak ifadeyi, yöntemi ve süreyi kontrol edip **Öneriyi kutuya
+aktar** düğmesine basın. Kutuyu elle düzenleyebilirsiniz. Analiz tek başına
+kutunun değerini değiştirmez.
+
+Bağlamı belirsiz parasal adaylarda yerel Ollama kullanılır. İsteğe bağlı
+kurulum için Ollama hizmetini başlatın ve modeli indirin.
 
 ```powershell
 ollama pull qwen3:1.7b
+ollama ps
 ```
 
-Uygulama yerel Ollama hizmetini `http://localhost:11434` adresinden kullanır.
-**İlan açıklaması** alanına metin girin veya kayıtlı bir ilan getirin. Ardından
-**Açıklamadan tramer oku** düğmesine basın. Bir tutar önerilirse inceleyip
-**Öneriyi kutuya aktar** düğmesiyle tramer alanına aktarabilirsiniz.
+Hizmet çalışmıyorsa ayrı terminalde `ollama serve` kullanılabilir.
+Uygulama `http://127.0.0.1:11434/api/chat` üzerinden düşünme kapalı,
+sıcaklık 0 ve en fazla 96 çıktı tokenı ile JSON ister. Model yalnız
+metindeki adayları işaretler. Tutar hesabını Python yapar. Servis hatasında
+veya bekleme bütçesi dolduğunda manuel giriş kullanılabilir. Oturumdaki
+son 32 hatasız analiz saklanır. Önbellekte gösterilen süre ilk analize aittir.
+
+[12 numaralı deney](12_hibrit_tramer_analizi.ipynb) ölçümleri ve sınırları
+açıklar. Kayıtlı sonuçları incelemek için Ollama gerekmez. Canlı tekrarda
+yerel servis ve eski sürümü içeren Git geçmişi gerekir. Otomatik testler
+servisi taklit eder.
+
+Önbelleksiz canlı denemede 57 metnin 54’ü Python ile çözüldü. Kalan üç
+metin için yerel Ollama çağrıldı. Sunum örneği 5,63 ms sürdü. Bu sonuçlar
+geliştirme senaryolarına aittir. Daha önce anlatılmış bir kazanın tekrarı
+ve dolaylı ifadeler için kaynakları ayrıca kontrol edin.
 
 ## Demo senaryosu
 
