@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -174,7 +173,7 @@ st.markdown(
 )
 
 proje = Path(__file__).parent
-kayit = joblib.load(proje / "models" / "passat_fiyat_modeli.joblib")
+kayit = joblib.load(proje / "models" / "passat_gradient_boosting.joblib")
 paketler = kayit["motor_paket_secenekleri"]
 
 
@@ -396,7 +395,7 @@ with fiyat_sekmesi:
             sonuc_paneli.warning("Tahmin almak için motor ve paket seç.")
         else:
             arac = pd.DataFrame([{"year": yil, "km": km, "variant": paket}])
-            fiyat = np.exp(kayit["model"].predict(arac)[0])
+            fiyat = kayit["model"].predict(arac)[0]
             ilan_fiyati = st.session_state.get("getirilen_ilan_fiyati")
 
             egitim_verisi = kayit["emsal_verisi"]
@@ -475,31 +474,49 @@ with fiyat_sekmesi:
                     )
 
 
+def segment_paneli(baslik, etiket, dosya):
+    with st.expander(baslik, expanded=True):
+        yol = proje / "data" / dosya
+        if not yol.is_file():
+            st.info("Segment sonuç dosyası bulunamadı.")
+            return
+
+        segmentler = pd.read_csv(yol).set_index("segment")
+        grup = st.selectbox(etiket, segmentler.index)
+        ozet = segmentler.loc[grup]
+        adet, hata, sapma = st.columns(3)
+        adet.metric("Test ilanı", int(ozet["ilan_sayisi"]))
+        hata.metric("Ortalama mutlak hata", f"{ozet['mae_tl']:,.0f}".replace(",", ".") + " TL")
+        sapma.metric("Medyan sapma", f"{ozet['medyan_sapma_tl']:+,.0f}".replace(",", ".") + " TL")
+        st.caption("Medyan sapma = tahmin − ilan fiyatı. Eksi değer düşük, artı değer yüksek tahmin yönünü gösterir.")
+        if ozet["ilan_sayisi"] < 30:
+            st.caption("Bu grupta 30'dan az ilan var. Sonuçlar sınırlı bir örnekleme dayanıyor.")
+
+
 with analiz_sekmesi:
+    aktif_model = kayit["model_adi"]
+    st.subheader(f"Aktif model • {aktif_model}")
     with st.expander("Model performansı", expanded=True):
-        st.caption("Aralık 2025 Passat verisi · Aynı 2,128 test ilanı")
-        performans = pd.DataFrame([{'Yöntem': 'Referans fiyat', 'Ortalama hata (TL)': 354396}, {'Yöntem': 'Yıl ve kilometre', 'Ortalama hata (TL)': 139805}, {'Yöntem': 'Yıl, kilometre ve motor/paket', 'Ortalama hata (TL)': 104696}]).set_index("Yöntem")
-        grafik_verisi = performans.rename(index={"Yıl, kilometre ve motor/paket": "Yıl, km, paket"})
-        st.bar_chart(grafik_verisi, horizontal=True, color="#294d7a", height=225)
-        st.dataframe(performans, use_container_width=True)
+        sonuclar = pd.read_csv(proje / "data" / "model_karsilastirma.csv").set_index("model")
+        sonuclar = sonuclar.sort_values("mae_tl")
+        sonuclar.index.name = "Model"
+        iyilesme = sonuclar.loc[aktif_model, "ridge_iyilesme_pct"]
+        st.metric("Ridge’e göre MAE azalması", f"%{iyilesme:.2f}".replace(".", ","))
+        st.caption("Aralık 2025 • Aynı 2.128 test ilanı • Daha düşük ortalama mutlak hata daha iyi.")
+        st.bar_chart(
+            sonuclar.rename(columns={"mae_tl": "Ortalama mutlak hata (TL)"}),
+            y="Ortalama mutlak hata (TL)", horizontal=True, color="#294d7a", height=240,
+        )
+        etiketler = {
+            "mae_tl": "MAE (TL)", "r2": "R²", "mape_pct": "MAPE (%)",
+            "pm5_pct": "±%5", "pm10_pct": "±%10", "pm15_pct": "±%15", "pm20_pct": "±%20",
+        }
+        tablo = sonuclar[list(etiketler)].rename(columns=etiketler)
+        st.dataframe(tablo.round(3), use_container_width=True)
         st.caption(
-            "Ortalama mutlak hata, tahminlerin ilan fiyatlarından ortalama "
-            "kaç TL saptığını gösterir. Daha küçük değer daha iyi sonuçtur."
+            "MAPE ortalama mutlak yüzde hatadır. ± sütunları, gerçek ilan fiyatından "
+            "belirtilen oranda veya daha az sapan tahminlerin yüzdesini gösterir."
         )
 
-    with st.expander("Model yılına göre hata analizi", expanded=True):
-        segment_yolu = proje / "data" / "segment_sonuclari.csv"
-
-        if segment_yolu.is_file():
-            segmentler = pd.read_csv(segment_yolu)
-            secilen_grup = st.selectbox("Model yılı grubu", segmentler["segment"])
-            ozet = segmentler.loc[segmentler["segment"] == secilen_grup].iloc[0]
-
-            adet, hata, sapma = st.columns(3)
-            adet.metric("Test ilanı", int(ozet["ilan_sayisi"]))
-            hata.metric("Ortalama mutlak hata", f"{ozet['mae_tl']:,.0f}".replace(",", ".") + " TL")
-            sapma.metric("Medyan sapma", f"{ozet['medyan_sapma_tl']:+,.0f}".replace(",", ".") + " TL")
-
-            st.caption("Medyan sapma = tahmin − ilan fiyatı. Eksi değer düşük, artı değer yüksek tahmin yönünü gösterir.")
-        else:
-            st.info("Segment sonuç dosyası bulunamadı.")
+    segment_paneli("Model yılına göre hata analizi", "Model yılı grubu", "gradient_boosting_yil.csv")
+    segment_paneli("Kilometreye göre hata analizi", "Kilometre grubu", "gradient_boosting_km.csv")

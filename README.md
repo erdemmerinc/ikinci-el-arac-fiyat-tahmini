@@ -8,9 +8,11 @@ veri setinden filtrelenen Volkswagen Passat ilanlarıyla eğitilmiştir.
 
 Kaynak: https://github.com/crumses/turkey-used-cars-marketplace-december-2025
 
-Eğitimi tekrar çalıştırmak için kaynaktan `turkey_used_cars.csv` dosyasını
-indirip `data/` klasörüne koyun. Ardından `01_veri_inceleme.ipynb`
-defterindeki fiyat modeli hücrelerini çalıştırın.
+[Model karşılaştırması](07_model_karsilastirma.ipynb) aynı 8.511 eğitim ve
+2.128 test ilanını kullanır. Beş katlı çapraz doğrulamada seçilen Gradient
+Boosting modelinde 180 ağaç, 0,08 öğrenme oranı, en fazla 5 seviye derinlik
+ve random_state=42 kullanılır. Test MAE değeri Ridge ile 104.696 TL,
+Gradient Boosting ile 97.416 TL’dir. Hata %6,95 azalmıştır.
 
 `data/ornek_ilanlar.csv`, uygulamada ilan numarasıyla araç getirme ve
 kaporta şemasını deneme için kullanılan örnek kayıtları içerir.
@@ -35,8 +37,9 @@ python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8502 --s
 ```
 
 Uygulama depodaki hazır modeli
-[`models/passat_fiyat_modeli.joblib`](models/passat_fiyat_modeli.joblib)
-dosyasından yükler. Demoyu çalıştırmak için bu modeli doğrudan kullanabilirsiniz.
+[`models/passat_gradient_boosting.joblib`](models/passat_gradient_boosting.joblib)
+dosyasından yükler. Model, TransformedTargetRegressor ile doğrudan TL
+döndürür. Önceki Ridge modeli `models/passat_fiyat_modeli.joblib` dosyasındadır.
 
 ## Otomatik testler (CI)
 
@@ -61,8 +64,10 @@ python -m pytest -v
 - Mevcut fiyat modeli tahmin girdisi olarak yalnızca **model yılı**, **kilometre**
   ve **motor/paket** seçimini kullanır. Açıklamadan çıkarılan tramer bilgisi
   formda kullanıcıya gösterilir.
-- **Model yılına göre hata analizi** paneli
-  [`data/segment_sonuclari.csv`](data/segment_sonuclari.csv) dosyasını okur.
+- **Model analizi** sekmesi beş modelin MAE, R², MAPE ve hata aralığı
+  sonuçlarını `data/model_karsilastirma.csv` dosyasından okur. Aktif modelin
+  yıl ve kilometre sonuçları `data/gradient_boosting_yil.csv` ve
+  `data/gradient_boosting_km.csv` dosyalarındadır.
 
 ### İsteğe bağlı tramer okuma
 
@@ -85,11 +90,15 @@ Uygulama yerel Ollama hizmetini `http://localhost:11434` adresinden kullanır.
    düğmesine basın. Formda 2021 model yılı, 107.000 km ve 1.5 TSI Elegance
    bilgilerini kontrol edin.
 2. **Fiyat tahmin et** düğmesine basın. Depodaki model bu ilan için
-   **1.758.848 TL** tahmin üretir. CSV’deki satıcı fiyatı **2.325.000 TL** olarak
+   **1.853.262 TL** tahmin üretir. CSV’deki satıcı fiyatı **2.325.000 TL** olarak
    ayrıca gösterilir.
 3. **Yeni araç / Formu temizle** düğmesine basın. İlan numarası, tahmin, satıcı
    fiyatı, motor/paket, açıklama ve tramer bilgileri temizlenir. Model yılı
    2017’ye, kilometre 150.000’e, kaporta parçaları **Bilinmiyor** durumuna döner.
-4. Sayfanın altındaki **Model yılına göre hata analizi** panelini açın.
+4. **Model analizi** sekmesinde **Model yılına göre hata analizi** panelini açın.
    **Model yılı grubu** listesinden **2020-2025**’i seçin. Panel **429** test
-   ilanı, **115.836 TL** ortalama mutlak hata ve **+11.242 TL** medyan sapma gösterir.
+   ilanı, **111.793 TL** ortalama mutlak hata ve **-15.184 TL** medyan sapma gösterir.
+5. **Kilometreye göre hata analizi** panelinde **100.000-199.999** grubunu
+   seçin. 924 ilan için ortalama mutlak hata 97.255 TL’dir.
+6. **Fiyat tahmini** sekmesinde 2019, 95.000 km ve 1.5 TSI Elegance girip
+   tahmin alın. Beklenen sonuç **1.826.328 TL**’dir.
