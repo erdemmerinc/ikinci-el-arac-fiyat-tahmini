@@ -117,6 +117,24 @@ python -m pytest -v
   `data/aktif_paket.csv` içindedir. Geçmiş beş modelin karşılaştırması
   `data/model_karsilastirma.csv` dosyasından gelir.
 
+### Araç kondisyon değerlendirmesi
+
+Kaporta şemasının altındaki kart 11 parçayı orijinal, boyalı, lokal boyalı,
+değişen ve bilinmiyor olarak sayar. Bilinmeyen parçalar orijinal sayılmaz.
+İşlem bildirilen parçalar ve kontrol önerileri seçimlerle birlikte güncellenir.
+Kaput veya tavan değişimi ayrıca belirtilir. Bu özet ekspertiz yerine geçmez.
+
+İlan açıklamasındaki açık boyasız, değişensiz, tamamen orijinal ve hasar kaydı
+yok beyanları seçimlerle karşılaştırılır. Uyarılar kontrol amaçlıdır.
+Kurallar her ifade biçimini tanımayabilir. Kayıt bulunmaması boyasızlık kanıtı değildir.
+
+Kart yalnız tramer kutusundaki tutarı kullanır. Kayıtlı ilanın tutarını
+düzenleyebilir veya Ollama önerisini **Öneriyi kutuya aktar** ile onaylayabilirsiniz.
+Boş alan bilinmeyen tutarı, 0 TL ise sıfır beyanını ifade eder. Fiyat tahmininden
+sonra gösterilen yüzde, girilen tutarın tahmini ilan fiyatına oranıdır.
+Bu oran değer kaybını ölçmez. Geçmiş onarım tutarları güncel maliyetleri
+yansıtmayabilir. Kondisyon bilgileri fiyatı veya emsal sayısını değiştirmez.
+
 ### İsteğe bağlı tramer okuma
 
 Ollama ve `qwen3:1.7b` modeli yalnızca **Açıklamadan tramer oku** özelliğini
@@ -142,6 +160,8 @@ Uygulama yerel Ollama hizmetini `http://localhost:11434` adresinden kullanır.
    ayrıca gösterilir. Aralık 1.922.879–2.716.895 TL, 24 yakın emsalin
    medyanı 2.390.000 TL'dir. 69 Elegance test ilanında MAE 196.988 TL,
    MAPE %8,96 ve ±%10 başarı %66,67'dir.
+   Kaporta şemasının altında sağ arka kapı ve sağ arka çamurluk boyalı,
+   9 parça bilinmiyor olarak görünür. 6.670 TL tramerin tahmine oranı %0,29'dur.
 3. **Yeni araç / Formu temizle** düğmesine basın. İlan numarası, tahmin, satıcı
    fiyatı, motor/paket, açıklama ve tramer bilgileri temizlenir. Model yılı
    2017’ye, kilometre 150.000’e, kaporta parçaları **Bilinmiyor** durumuna döner.

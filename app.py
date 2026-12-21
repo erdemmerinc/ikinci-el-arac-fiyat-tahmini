@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from kondisyon_analizi import PARCA_DURUMLARI, PARCA_SATIRLARI, degerlendir
 from passat_model import MODEL_DOSYASI, emsaller, paket_normalize, tahmin_araligi
 
 import joblib
@@ -220,24 +221,46 @@ def degerlendirme(paket, fiyat, adet, yakin):
         basari.metric("±%10 içinde", yuzde(sonuc.pm10_pct))
 
 
-PARCA_SATIRLARI = [
-    [("sol_on_camurluk", "Sol ön çamurluk"), ("kaput", "Kaput"),
-     ("sag_on_camurluk", "Sağ ön çamurluk")],
-    [("sol_on_kapi", "Sol ön kapı"), ("tavan", "Tavan"),
-     ("sag_on_kapi", "Sağ ön kapı")],
-    [("sol_arka_kapi", "Sol arka kapı"), None,
-     ("sag_arka_kapi", "Sağ arka kapı")],
-    [("sol_arka_camurluk", "Sol arka çamurluk"), ("bagaj_kapagi", "Bagaj kapağı"),
-     ("sag_arka_camurluk", "Sağ arka çamurluk")],
-]
+def kondisyon_karti(secimler, fiyat):
+    sonuc = degerlendir(
+        secimler, st.session_state["arac_aciklamasi"], st.session_state["tramer_girdisi"], fiyat,
+    )
+    st.markdown('<h2 class="beyaz-kart">Araç kondisyon değerlendirmesi</h2>', unsafe_allow_html=True)
+    rozetler = []
+    for kod in ("orijinal", "boyali", "lokal_boyali", "degismis", "bilinmiyor"):
+        ad, renk = PARCA_DURUMLARI[kod]
+        rozetler.append(
+            f'<span style="background:{renk};color:#142b4b;padding:.32rem .62rem;'
+            f'border-radius:.5rem;font-size:.88rem">{ad} <b>{sonuc["sayilar"][kod]}</b></span>'
+        )
+    st.markdown('<div style="display:flex;flex-wrap:wrap;gap:.4rem">' + "".join(rozetler) + "</div>",
+                unsafe_allow_html=True)
+    for uyari in sonuc["uyarilar"]:
+        st.warning(f"Kontrol edin • {uyari}")
+    if sonuc["islemler"]:
+        st.markdown("**İşlem bildirilen parçalar**")
+        st.markdown("\n".join(f"- {ad} · {islem}" for ad, islem in sonuc["islemler"]))
+    for not_metni in sonuc["notlar"]:
+        st.write(not_metni)
+    st.caption("Beyanlar kazanın büyüklüğünü, şasi durumunu veya güvenliği belirlemez. Ekspertiz gerekir.")
+    st.divider()
+    if sonuc["hata"]:
+        st.warning(sonuc["hata"])
+    elif sonuc["tutar"] is None:
+        st.markdown("**Tramer** · Tutar belirtilmedi")
+    else:
+        tutar = sonuc["tutar"]
+        metin = f"{tutar:,.2f}".translate(str.maketrans(',.', '.,')).removesuffix(",00")
+        st.markdown(f"**Tramer** · {metin} TL")
+        if sonuc["oran"] is None:
+            st.caption("Oranı görmek için fiyat tahmini alın.")
+        else:
+            st.markdown(f"Tahmini ilan fiyatına oranı **{yuzde(sonuc['oran'])}**")
+    st.caption(
+        "Bu oran değer kaybı oranı değildir. Geçmiş hasar tutarları bugünkü onarım maliyetini "
+        "doğrudan göstermeyebilir. Kayıt olmaması aracın boyasız olduğunu göstermez."
+    )
 
-PARCA_DURUMLARI = {
-    "bilinmiyor": ("Bilinmiyor", "#e5e7eb"),
-    "orijinal": ("Orijinal", "#bbf7d0"),
-    "lokal_boyali": ("Lokal boyalı", "#fef08a"),
-    "boyali": ("Boyalı", "#fed7aa"),
-    "degismis": ("Değişmiş", "#fecaca"),
-}
 
 BASLANGIC_YILI = 2017
 BASLANGIC_KM = 150_000
@@ -248,6 +271,7 @@ def formu_temizle(*, ilan_no_temizlensin=True):
         st.session_state["ilan_no"] = ""
 
     st.session_state.pop("getirilen_ilan_fiyati", None)
+    st.session_state.pop("tahmin_araci", None)
     st.session_state.pop("arac_yili", None)
     st.session_state.pop("arac_km", None)
     st.session_state.pop("arac_paketi", None)
@@ -281,6 +305,7 @@ with fiyat_sekmesi:
         )
 
         if ilan_getir:
+            st.session_state.pop("tahmin_araci", None)
             ilanlar = pd.read_csv(
                 proje / "data" / "ornek_ilanlar.csv",
                 dtype={"ilan_id": "string"},
@@ -433,7 +458,11 @@ with fiyat_sekmesi:
             )
             st.caption("Tramer tutarı araç bilgisi olarak gösterilir. Tahmin modeli yıl, kilometre ve motor/paket bilgilerini kullanır.")
 
+    # Kaporta veya tramer düzenlenince son gönderilen araç için tahmini koru.
+    fiyat = None
     if hesapla:
+        st.session_state["tahmin_araci"] = (yil, km, paket) if paket else None
+    if hesapla or st.session_state.get("tahmin_araci") == (yil, km, paket):
         if paket is None:
             sonuc_paneli.warning("Tahmin almak için motor ve paket seç.")
         else:
@@ -474,6 +503,7 @@ with fiyat_sekmesi:
 
                 degerlendirme(paket, fiyat, adet, yakin)
 
+    secimler = {}
     with kaporta_sutunu, st.container(border=True):
         st.markdown(
             '<h2 class="beyaz-kart kaporta-sutunu">Kaporta durumu</h2>',
@@ -498,12 +528,16 @@ with fiyat_sekmesi:
                         format_func=lambda deger: PARCA_DURUMLARI[deger][0],
                         key=anahtar,
                     )
+                    secimler[alan] = durum
                     _, renk = PARCA_DURUMLARI[durum]
                     st.markdown(
                         f'<div class="parca-durum-cizgisi parca-rengi-{durum}" '
                         f'style="background-color:{renk}" aria-hidden="true"></div>',
                         unsafe_allow_html=True,
                     )
+
+    with kaporta_sutunu, st.container(border=True):
+        kondisyon_karti(secimler, fiyat)
 
 
 def segment_paneli(baslik, etiket, dosya):
