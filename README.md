@@ -1,5 +1,10 @@
 # İkinci El Araç İlanlarında Açıklama Destekli Fiyat Tahmini
-İkinci el araç ilanlarındaki serbest metin açıklamalarını (boya, tramer, ekstra donanım, gizli hasar, bakım geçmişi) LLM ile çekip "gizli değer / yıpranma katsayısı" çıkarmak.
+
+Volkswagen Passat için model yılı, kilometre ve motor/paketten ilan fiyatı
+ve tahmin aralığı üretir. İlan açıklaması, tramer ve kaporta beyanları ayrı
+değerlendirilir. Uygulama satış bedeli veya değer kaybı hesaplamaz.
+
+[Final raporu](docs/proje_final_raporu.md) · [Aralık 2026 doğrulaması](11_aralik_2026_dogrulama.ipynb)
 
 ## Eğitim veri seti
 
@@ -31,16 +36,24 @@ Alt ve üst sınırlar `tahmin × exp(−q)` ve `tahmin × exp(q)` ile bulunur.
 %90 hedefi benzer dağılımdan gelen ilanların geneli içindir. Tek bir araç,
 paket veya güncel piyasa için kapsama garantisi vermez.
 
-| Aktif model | Aralık 2025 testi | Temmuz 2026 dış doğrulama |
-|---|---:|---:|
-| İlan | 2.128 | 397 |
-| MAE | 99.787 TL | 191.148 TL |
-| RMSE | 135.483 TL | 268.692 TL |
-| MAPE | %7,78 | %9,99 |
-| R² | 0,914 | 0,666 |
-| ±%10 içinde | %72,84 | %59,45 |
-| Medyan sapma (tahmin − ilan) | −16.701 TL | −115.674 TL |
-| Aralık kapsaması | %91,59 | %80,35 |
+| Aktif model | Aralık 2025 testi | Temmuz 2026 dış doğrulama | Aralık 2026 dış doğrulama |
+|---|---:|---:|---:|
+| İlan | 2.128 | 397 | 505 |
+| MAE | 99.787 TL | 191.148 TL | 195.186 TL |
+| RMSE | 135.483 TL | 268.692 TL | 266.525 TL |
+| MAPE | %7,78 | %9,99 | %9,22 |
+| R² | 0,914 | 0,666 | 0,457 |
+| Medyan sapma (tahmin − ilan) | −16.701 TL | −115.674 TL | −106.813 TL |
+| ±%5 içinde | %43,98 | %30,98 | %36,04 |
+| ±%10 içinde | %72,84 | %59,45 | %61,58 |
+| ±%15 içinde | %88,06 | %77,83 | %80,99 |
+| ±%20 içinde | %93,89 | %89,67 | %90,30 |
+| Aralık kapsaması | %91,59 | %80,35 | %83,56 |
+
+18 Aralık 2026 tarihli `data/guncel_ilanlar.csv` yalnızca doğrulama içindir.
+506 ilandan 1236325566 numaralı demo çıkarıldı. Kalan 505 ilan 2019–2022
+model 1.5 TSI araçlara aittir. Model 382 ilanda düşük tahmin verdi.
+422 ilan tahmin aralığında kaldı. Bu sonuç tüm pazara genellenemez.
 
 [07'deki önceki modelin](07_model_karsilastirma.ipynb) 2025 MAE değeri
 97.416 TL, kalibrasyon öncesi normalize modelinki 99.427 TL idi.
@@ -53,7 +66,8 @@ Sonuçlar keşifseldir. Araç bileşimi ve kaynak farkları genellemeyi sınırl
 Uygulama hazır dosyalarla çalışır. Yalnız modeli ve toplu raporları yeniden
 üretmek isterseniz [araştırma ve eğitim amaçlı Temmuz CSV'sini](https://github.com/kutluberke/turkiye-arac-deger-kaybi/blob/4922fe3bf016c63ec8733d7e9b162e41c7be3340/data/veri_tum_ilanlar.csv)
 depo dışında saklayın. İlanlar arabam.com'a aittir. Aşağıdaki komut aktif
-modeli ve `data/aktif_*.csv` dosyalarını yeniden yazar.
+modeli ve `data/aktif_*.csv` dosyalarını yeniden yazar. Böyle bir değişiklikten sonra
+11 numaralı notebook da yeniden çalıştırılmalıdır. Normal kullanımda buna gerek yoktur.
 
 ```powershell
 python model_hazirla.py "C:\veri\veri_tum_ilanlar.csv"
@@ -71,7 +85,7 @@ doğrulanan paket sürümleri kurulum komutunda belirtilmiştir.
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install streamlit==1.37.1 pandas==2.2.2 numpy==1.26.4 joblib==1.4.2 scikit-learn==1.5.1 scipy==1.13.1 requests==2.32.3 pyarrow==17.0.0
+python -m pip install -r requirements.txt
 ```
 
 Uygulamayı başlatın ve tarayıcıda [http://127.0.0.1:8502](http://127.0.0.1:8502)
@@ -86,6 +100,22 @@ Uygulama depodaki hazır modeli
 dosyasından yükler. Model, TransformedTargetRegressor ile doğrudan TL
 döndürür. Önceki Gradient Boosting modeli `models/passat_gradient_boosting.joblib`, Ridge modeli `models/passat_fiyat_modeli.joblib` dosyasındadır.
 
+## Doğrulama notebook'unu çalıştırma
+
+`requirements.txt` uygulama ve pytest içindir. Notebook için ayrıca aşağıdaki
+paketleri kurup proje kökünde aynı Python ortamını seçin.
+
+```powershell
+python -m pip install jupyterlab matplotlib==3.9.2
+python -m jupyter lab 11_aralik_2026_dogrulama.ipynb
+```
+
+Tüm hücreleri sırayla çalıştırın. Notebook kayıtlı modeli okur ve yalnız
+`data/aralik_2026_ozet.csv` dosyasını yeniler. Temmuz için toplu sonuçları
+kullanır. 08–10 için harici Temmuz CSV'sinin yolu `PASSAT_2026_CSV` ile
+belirtilir. 10 için ek olarak `catboost==1.2.8` ve `xgboost==2.1.4`
+gerekir. 03, 04 ve 06'daki canlı deneyler için Ollama gerekir.
+
 ## Otomatik testler (CI)
 
 GitHub Actions, `main` dalına gönderim yapıldığında veya `main` dalını hedefleyen
@@ -97,7 +127,6 @@ kurulumu gerektirmez.
 Yerelde, yukarıdaki uygulama paketlerini kurduktan sonra proje kökünde çalıştırın.
 
 ```powershell
-python -m pip install pytest==7.4.4
 python -m pytest -v
 ```
 
@@ -112,8 +141,8 @@ python -m pytest -v
 - **Tahmin değerlendirmesi** aynı yıl, paket ve ±20.000 km içindeki eğitim
   ilanlarının medyanını gösterir. Paket performansı tüm yıllardaki test
   ilanlarından hesaplanır. 30'dan az test ilanında oranlar gösterilmez.
-- **Model analizi** önce iki dönemi karşılaştırır. Aktif sonuçlar
-  `data/aktif_piyasa.csv`, `data/aktif_yil.csv`, `data/aktif_km.csv` ve
+- **Model analizi** üç dönemi karşılaştırır. Aktif sonuçlar
+  `data/aktif_piyasa.csv`, `data/aralik_2026_ozet.csv`, `data/aktif_yil.csv`, `data/aktif_km.csv` ve
   `data/aktif_paket.csv` içindedir. Geçmiş beş modelin karşılaştırması
   `data/model_karsilastirma.csv` dosyasından gelir.
 
